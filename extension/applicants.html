@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Applicants · OfferPath Bid Pilot</title>
+<link rel="stylesheet" href="applicants.css">
+<script type="module" src="applicants.mjs"></script></head>
+<body>
+<header><div><img src="icons/offerpath-256.png" width="32" height="32" alt="">OfferPath <span>Bid Pilot</span><small id="health">Connecting…</small></div></header>
+<main>
+<aside><button id="global">Global Answers</button><h2>Applicants</h2><button id="new">＋ Add applicant</button><nav id="list"></nav>
+<p>Shared across Chrome profiles connected to this companion.</p></aside>
+<article>
+<div id="message" role="status" aria-live="polite"></div>
+<form id="editor" hidden autocomplete="off">
+<h1 id="heading"></h1>
+<div id="individual">
+<p>Choose the approved résumé and enter the mailing address. Contact details are read locally.</p>
+<label class="file"><b id="filename">Choose résumé PDF</b><span>Up to 10 MiB · No password</span>
+<input type="file" id="file" accept=".pdf,application/pdf"></label>
+<label>Mailing address<input id="address" required placeholder="Street, city, TX 12345"></label>
+<p>Used for both home and mailing fields. Include the two-letter U.S. state and ZIP.</p>
+<details id="contact"><summary>Contact details</summary>
+<label>Full legal name<input id="name" required maxlength="75"></label>
+<div class="grid"><label>Email<input id="email" type="email" required></label>
+<label>Phone<input id="phone" type="tel"></label></div></details>
+<details id="links"><summary>Professional links · Optional</summary>
+<p>These links belong only to this applicant. Review suggestions before saving.</p>
+<div class="grid"><label>LinkedIn<input id="linkedin" placeholder="linkedin.com/in/…"></label>
+<label>GitHub<input id="github" placeholder="github.com/…"></label></div>
+<div class="grid"><label>Portfolio<input id="portfolio"></label><label>Website<input id="website"></label></div></details>
+</div>
+<p id="intro"></p>
+<details id="defaults"><summary id="summary"></summary>
+<p id="help"></p><div id="settings"></div>
+<h2>Other confirmed answers</h2>
+<p>Match the exact form wording. Use only reusable answers. Individual answers take precedence over shared custom answers.</p>
+<div id="extra"></div><button id="add" type="button">＋ Add an answer</button>
+</details>
+<div id="conflicts"></div>
+<label class="check" id="approval"><input id="confirm" type="checkbox">I confirm these defaults for applicants who inherit them. I’ll set exceptions where needed.</label>
+<footer><button id="next" class="primary" type="submit">Save applicant</button></footer>
+</form>
+<section hidden id="done"><h1 id="result"></h1><p id="details"></p>
+<p>Choose Apply in Pilot. Start with Single mode to check a form before allowing automatic submissions.</p>
+<button id="edit">Review saved answers</button></section>
+</article>
+</main></body></html>

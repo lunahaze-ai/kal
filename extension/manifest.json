@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "OfferPath Bid Pilot",
+  "version": "0.5.292",
+  "options_page": "applicants.html",
+  "description": "Collect and classify JobRight and HiringCafe links, then prepare and manage supported applications.",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/auto-bid-16.png",
+    "32": "icons/auto-bid-32.png",
+    "48": "icons/auto-bid-48.png",
+    "128": "icons/auto-bid-128.png",
+    "256": "icons/offerpath-256.png"
+  },
+  "action": {
+    "default_title": "Open OfferPath Bid Pilot",
+    "default_icon": {
+      "16": "icons/auto-bid-16.png",
+      "24": "icons/auto-bid-24.png",
+      "32": "icons/auto-bid-32.png"
+    }
+  },
+  "background": {"service_worker": "background.js", "type": "module"},
+  "side_panel": {"default_path": "preview.html"},
+  "permissions": ["scripting", "nativeMessaging", "sidePanel", "alarms", "storage", "clipboardWrite", "webNavigation"],
+  "optional_host_permissions": ["https://claude.ai/*"],
+  "host_permissions": ["https://hiringcafe.com/*", "https://hiring.cafe/*",
+    "https://boards-api.greenhouse.io/*", "https://api.ashbyhq.com/*", "https://api.lever.co/*", "https://api.eu.lever.co/*",
+    "https://job-boards.greenhouse.io/*", "https://boards.greenhouse.io/*", "https://jobs.ashbyhq.com/*",
+    "https://jobs.lever.co/*", "https://jobs.eu.lever.co/*", "http://127.0.0.1/*", "https://*.jobright.ai/*",
+    "https://tower-research.com/*", "https://www.tower-research.com/*", "https://klaviyo.com/*", "https://www.klaviyo.com/*"],
+  "content_scripts": [
+    {"matches": ["https://hiringcafe.com/*", "https://hiring.cafe/*"], "js": ["cafe-intent.js"], "run_at": "document_start"},
+    {"matches": ["https://*.jobright.ai/*"], "js": ["scrape-collector.js"], "run_at": "document_idle"}
+  ]
+}

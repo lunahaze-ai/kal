@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OfferPath Bid</title>
+  <link rel="stylesheet" href="offerpath.css">
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body>
+  <div class="workspace">
+    <a id="first-applicant" href="applicants.html" target="_blank" style="padding:12px;color:#9bbaff" hidden>Set up applicants →</a>
+    <div class="context">
+      <label class="applicant"><span data-icon="person" aria-hidden="true"></span><select id="applicant" aria-label="Applicant" disabled><option value="">Select applicant</option></select><span class="select-chevron" data-icon="chevron" aria-hidden="true"></span></label>
+      <div class="segments" role="group" aria-label="Application mode">
+        <button id="auto" type="button" aria-pressed="false" disabled><span data-icon="bolt"></span>Auto</button>
+        <button id="single" type="button" aria-pressed="true" disabled><span data-icon="cursor"></span>Single</button>
+      </div>
+    </div>
+    <nav role="tablist" aria-label="Bid workspace" class="tabs">
+      <button id="tab-run" role="tab" aria-controls="view-run" aria-selected="true">Run</button>
+      <button id="tab-queue" role="tab" aria-controls="view-queue" aria-selected="false" tabindex="-1">Queue <span id="queue-busy" class="run-spinner" role="img" aria-label="Loading jobs" hidden></span><span class="badge" id="queue-count" hidden></span></button>
+    </nav>
+    <div id="connection" role="status" hidden></div>
+    <section class="connection-recovery" id="connection-recovery" hidden>
+      <p id="offline-message" role="status"></p><button id="reconnect" type="button">Reconnect</button>
+    </section>
+    <main id="workspace-content">
+      <section id="view-run" role="tabpanel" aria-labelledby="tab-run">
+        <section class="run-summary" aria-label="Application preparation">
+          <div class="run-toolbar">
+            <div class="toolbar-actions">
+              <button class="primary" id="speed-apply" type="button" title="Prepare the current browser tab" disabled>
+                <span data-icon="bolt" aria-hidden="true"></span><span class="run-spinner" aria-hidden="true" hidden></span>
+                <span id="speed-apply-label">Speed-apply</span>
+              </button>
+            </div>
+          </div>
+          <p id="run-loading" class="run-loading" role="status" hidden><span class="run-spinner" aria-hidden="true"></span><span class="run-loading-copy"><strong>Preparing answers</strong><span id="run-loading-text"></span></span></p>
+        </section>
+        <section class="current" aria-labelledby="current-title">
+          <header class="section-head">
+            <h2 id="current-title">Current application</h2>
+            <span class="badge ready" id="readiness" hidden><span data-icon="check-circle"></span><span id="readiness-text"></span></span>
+          </header>
+          <div id="current-job"></div>
+          <div class="fields" id="current-fields" hidden>
+            <div class="field"><div><span><b class="asterisk" aria-hidden="true">*</b> Required</span><strong id="required-count">—</strong></div><progress id="required-progress" value="0" max="1" aria-label="Required fields verified"></progress></div>
+            <div class="field optional"><div><span>Optional</span><strong id="optional-count">—</strong></div><progress id="optional-progress" value="0" max="1" aria-label="Optional fields verified"></progress></div>
+          </div>
+          <div id="job-notice" class="job-notice" hidden><span data-icon="warning" aria-hidden="true"></span><div><p id="job-notice-text" role="status"></p><p id="job-notice-help" hidden></p></div></div>
+          <div class="stage-progress" id="stage-progress" hidden>
+            <span id="current-stage" aria-hidden="true"></span>
+            <ol class="steps" id="steps" aria-label="Application stages"></ol>
+          </div>
+          <div id="run-details"></div>
+          <div class="current-actions" id="current-actions" hidden>
+            <div class="field-actions" id="field-actions" hidden>
+              <span id="retry-current" hidden></span>
+              <span id="trace-current" hidden></span>
+              <span id="defer-current" hidden></span>
+            </div>
+            <div class="run-actions">
+              <button class="primary" id="next" disabled><span id="next-text">Next application</span><span data-icon="arrow"></span></button>
+            </div>
+          </div>
+        </section>
+      </section>
+      <section id="view-queue" role="tabpanel" aria-labelledby="tab-queue" hidden>
+        <form class="composer" id="batch">
+          <div class="queue-heading">
+            <label for="links">Job links <span id="input-count"></span></label>
+            <button type="button" id="clear-waiting" disabled>Clear queue</button>
+          </div>
+          <p id="queue-help" class="muted">Greenhouse, Ashby, or Lever. Paste links or copied job rows.</p>
+          <textarea id="links" rows="3" spellcheck="false" aria-describedby="queue-help"></textarea>
+          <div class="actions">
+            <button id="queue" type="submit" disabled>Add to queue</button>
+            <button class="primary" id="run" type="submit" disabled>Prepare application</button>
+          </div>
+          <div class="import-status" id="import-status" hidden>
+            <span id="import-icon" aria-hidden="true"></span>
+            <div role="status" aria-atomic="true">
+              <strong id="import-title"></strong>
+              <p id="import-detail"></p>
+            </div>
+            <span id="import-count" aria-hidden="true"></span>
+            <progress id="import-progress"></progress>
+          </div>
+        </form>
+        <div id="queue-sync" hidden><span class="run-spinner" aria-hidden="true"></span><span role="status" id="sync-label"></span><button type="button" id="sync-retry" hidden>Retry</button></div>
+        <div id="attention-section" hidden>
+          <header class="section-head"><h2>Needs attention <span class="badge amber" id="attention-count" hidden></span></h2></header>
+          <div id="attention-results" class="application-list"></div>
+        </div>
+
+        <div id="queue-results" class="application-list"></div>
+        <details id="history-section">
+          <summary>History</summary>
+          <div id="history-results" class="application-list"></div>
+          <div class="history-actions" id="history-actions" hidden><button id="clear" disabled>Clear shown jobs</button></div>
+        </details>
+      </section>
+    </main>
+    <footer>
+      <span class="connection-chip" id="connection-chip" role="status" data-state="connecting">Connecting to companion</span>
+      <span class="last-update"><span class="updated-label">Updated </span><time id="last-update"></time></span>
+      <span class="version-badge" id="version-badge"></span>
+      <button class="icon-button" id="settings" type="button" aria-label="Settings" title="Settings" data-icon="settings"></button>
+    </footer>
+  </div>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog">
+      <h2 id="settings-title">Settings</h2>
+      <a href="applicants.html" target="_blank" style="color:#9bbaff">Manage applicants and confirmed answers →</a>
+      <a href="applicants.html#global" target="_blank" style="color:#9bbaff">Global Answers →</a>
+      <label class="check"><input id="use-codex" type="checkbox" checked> Draft answers with a model</label>
+      <label>Drafting provider
+        <select id="draft-provider">
+          <option value="codex">Codex CLI</option>
+          <option value="claude">Claude Code</option>
+          <option value="ollama">Ollama (local)</option>
+        </select>
+      </label>
+      <div class="ollama-settings" id="claude-model-setting" hidden>
+        <label>Claude model
+          <select id="claude-model">
+            <option value="sonnet">Sonnet (balanced)</option>
+            <option value="opus">Opus (strongest, slower)</option>
+            <option value="fable">Fable</option>
+            <option value="haiku">Haiku (fastest)</option>
+          </select>
+        </label>
+        <small>Uses your Claude Code sign-in. Claude reads only the application packet, with no tools.</small>
+      </div>
+      <div class="ollama-settings" id="ollama-model-setting" hidden>
+        <label>Ollama server URL
+          <input id="ollama-server" type="url" placeholder="http://127.0.0.1:11434" autocomplete="off" spellcheck="false"
+            aria-describedby="ollama-server-help">
+        </label>
+        <small id="ollama-server-help">Use the server root, for example http://192.168.2.230:11440.</small>
+        <label>Model
+          <select id="ollama-model"><option value="">Test the connection to list models</option></select>
+        </label>
+        <details>
+          <summary>Advanced inference settings</summary>
+          <div class="ollama-inference">
+            <label>Temperature <input id="ollama-temperature" type="number" min="0" max="2" step="any" placeholder="0"></label>
+            <label>Context length <input id="ollama-context" type="number" min="256" max="262144" step="1" placeholder="Model default"></label>
+            <label>Max output tokens <input id="ollama-output" type="number" min="1" max="32768" step="1" placeholder="Model default"></label>
+          </div>
+        </details>
+        <button id="test-ollama" type="button">Test connection</button>
+        <p id="ollama-status" role="status"></p>
+      </div>
+      <section class="drafting-usage" aria-labelledby="drafting-usage-title">
+        <div class="usage-heading">
+          <h3 id="drafting-usage-title">Drafting usage</h3>
+          <button id="refresh-drafting-usage" type="button">Refresh usage</button>
+        </div>
+        <div>
+          <h4>Codex CLI</h4>
+          <div id="codex-usage" class="usage-result" role="status"></div>
+        </div>
+        <div>
+          <h4>Claude account in Chrome</h4>
+          <div id="claude-usage" class="usage-result" role="status"></div>
+          <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener" class="usage-link">Open Claude usage</a>
+        </div>
+      </section>
+      <button id="open-dashboard" type="button">Open dashboard</button>
+      <button id="open-panel-window" type="button">Open as a separate window</button>
+      <button id="switch-to-scrape" type="button">Switch this window to Scrape</button>
+      <button id="panel-settings" type="button">Chrome side panel position</button>
+      <div class="dialog-actions"><small id="version"></small><button class="primary" id="save-settings" value="close">Done</button></div>
+    </form>
+  </dialog>
+  <dialog id="authorize" aria-labelledby="authorize-title">
+    <form method="dialog">
+      <h2 id="authorize-title">Allow automatic submission</h2>
+      <p id="authorization-summary"></p>
+      <label>Concurrent applications
+        <select id="auto-parallel">
+          <option value="1">1 at a time</option>
+          <option value="2" selected>2 at a time</option>
+          <option value="3">3 at a time</option>
+          <option value="4">4 at a time</option>
+          <option value="5">5 at a time</option>
+        </select>
+      </label>
+      <p>Auto fills tabs in the background and submits one at a time. A field that needs focus may bring its tab forward.</p>
+      <div class="actions"><button value="cancel">Cancel</button><button class="primary" value="start">Allow Submit</button></div>
+    </form>
+  </dialog>
+  <dialog id="browser-role-dialog" aria-labelledby="browser-role-title">
+    <h2 id="browser-role-title">Choose this Chrome window’s role</h2>
+    <p>Use Scrape in the JobRight window and Apply in the application window.</p>
+    <div class="actions">
+      <button id="choose-scrape" type="button">Scrape</button>
+      <button id="choose-apply" class="primary" type="button">Apply</button>
+    </div>
+    <p id="browser-role-error" role="alert"></p>
+  </dialog>
+  <script type="module" src="preview.mjs"></script>
+</body>
+</html>

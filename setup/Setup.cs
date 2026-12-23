@@ -1,0 +1,78 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Drawing;
+using System.Diagnostics;
+using System.Reflection;
+using System.Windows.Forms;
+using System.Threading.Tasks;
+using Microsoft.Win32;
+
+class Setup : Form {
+    static string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OfferPathPilot");
+    const string key = @"Software\Google\Chrome\NativeMessagingHosts\com.offerpath.pilot";
+    Label title = new Label {Left=26, Top=25, Width=540, Height=46, Font=new Font("Segoe UI",18,FontStyle.Bold)};
+    Label body = new Label {Left=28, Top=82, Width=518, Height=152};
+    Button action = new Button {Left=28, Top=244, Width=510, Height=44, FlatStyle=FlatStyle.Flat, BackColor=Color.RoyalBlue, ForeColor=Color.White};
+    bool ready;
+    static string app(string home) { return Path.Combine(home, "OfferPath-bid", "auto_bid"); }
+    static void extract(string home) {
+        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("pilot.zip"))
+        using (var zip = new ZipArchive(stream,ZipArchiveMode.Read)) {
+            zip.ExtractToDirectory(home);
+        }
+        var start = new ProcessStartInfo(Path.Combine(home,"runtime","python.exe"),
+            "-E -s -B configure.py") {WorkingDirectory=app(home),UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
+        using(var p=Process.Start(start)) {
+            var err=p.StandardError.ReadToEnd();
+            p.WaitForExit();
+            if(p.ExitCode!=0) throw new Exception("Component check failed. "+err);
+        }
+    }
+    static void install() {
+        string manifest=Path.Combine(app(root),"host-build","manifest.json");
+        using(var old=Registry.CurrentUser.OpenSubKey(key)) {
+            if(old!=null && !string.Equals((string)old.GetValue(""),manifest,StringComparison.OrdinalIgnoreCase))
+                throw new Exception("This Windows account already uses another Pilot installation. Use its existing setup or a separate Windows account. No files were changed.");
+        }
+        if(!Directory.Exists(root)) {
+            Directory.CreateDirectory(root);
+            var marker=Path.Combine(root,"setup-incomplete.txt");
+            File.WriteAllText(marker,"Setup did not finish.");
+            extract(root);
+            File.Delete(marker);
+        }
+        if(!File.Exists(manifest) || File.Exists(Path.Combine(root,"setup-incomplete.txt")))
+            throw new Exception("An incomplete installation exists at "+root+". Rename it before trying again. Your files are preserved.");
+        using(var k=Registry.CurrentUser.CreateSubKey(key)) k.SetValue("",manifest);
+    }
+    void copy() {
+        Clipboard.SetText(Path.Combine(app(root),"extension"));
+        body.Text="The extension folder path is on your clipboard.\n\n1. In Chrome, open chrome://extensions and enable Developer mode.\n2. Click Load unpacked. Paste the path into the folder box and select it.\n3. Open OfferPath Bid Pilot and choose Set up applicants.\n\nRepeat in each Chrome profile. No extension ID is needed.";
+    }
+    Setup() {
+        Text="OfferPath  •  Pilot setup"; ClientSize=new Size(570,318);
+        Font=new Font("Segoe UI",10); BackColor=Color.White; StartPosition=FormStartPosition.CenterScreen;
+        FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false;
+        Controls.AddRange(new Control[]{title,body,action});
+        title.Text="Set up OfferPath Bid Pilot";
+        body.Text="Install the companion, Python and the Chrome extension files for this Windows account. Your applicant files stay on this computer during setup.\n\nChrome will ask you to load the extension once per profile.\n\n"+root;
+        action.Text="Install Pilot";
+        action.Click+=async delegate {
+            try {
+                if(ready){copy();return;}
+                action.Enabled=false;ControlBox=false;action.Text="Installing and checking components…";
+                await Task.Run((Action)install);
+                ready=true;title.Text="Connect Chrome";action.Text="Copy extension folder again";copy();
+            } catch(Exception e){MessageBox.Show(e.Message,Text);action.Text=ready?"Copy extension folder":"Try again";}
+            finally{action.Enabled=true;ControlBox=true;}
+        };
+    }
+    [STAThread] static int Main(string[] args) {
+        if(args.Length==2 && args[0]=="--test-extract" && !Directory.Exists(args[1])) {
+            try { extract(Path.GetFullPath(args[1]));return 0; }
+            catch(Exception e){Console.Error.WriteLine(e);return 1;}
+        }
+        Application.EnableVisualStyles();Application.Run(new Setup());return 0;
+    }
+}

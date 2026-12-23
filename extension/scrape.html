@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OfferPath Bid · Scrape</title>
+  <link rel="stylesheet" href="offerpath.css">
+  <link rel="stylesheet" href="scrape.css">
+</head>
+<body>
+  <header class="scrape-header">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><strong>Offer<span>Path</span></strong><span class="bid">Bid</span><span class="version-badge" id="version-badge"></span></div>
+    <button id="switch-role" type="button" disabled>Switch to Apply</button>
+  </header>
+  <main class="scrape-main">
+    <section class="collection" aria-labelledby="scrape-title">
+      <div class="collection-head">
+        <div>
+          <h1 id="scrape-title">JobRight collection</h1>
+          <p class="collection-status">
+            <span id="collection-dot" class="collection-dot" aria-hidden="true"></span>
+            <span id="collection-status" role="status">Connecting…</span>
+            <span id="refresh-countdown" aria-hidden="true" hidden></span>
+          </p>
+        </div>
+        <button class="primary" id="collector" type="button" disabled>Start collecting</button>
+      </div>
+      <p class="collection-detail" id="collection-detail">Open a JobRight jobs page in this Chrome window to begin.</p>
+      <button id="stop-cafe" type="button" hidden>Stop HiringCafe capture</button>
+      <div id="cafe-feedback" hidden>
+        <p class="collection-detail" id="cafe-progress"></p>
+        <p class="collection-detail" id="cafe-counts"></p>
+        <button type="button" class="quiet" id="cafe-manual">Capture current posting</button>
+      </div>
+      <div class="applicant-field">
+        <label for="scrape-applicant">Applicant</label>
+        <select id="scrape-applicant" disabled><option value="">Select applicant</option></select>
+      </div>
+      <div class="applicant-recovery" id="applicant-recovery" hidden>
+        <p class="feedback" id="applicant-error" data-tone="error" role="status"></p>
+        <button id="retry-applicants" type="button">Retry</button>
+      </div>
+      <p class="collection-detail" id="cafe-retries" hidden></p>
+      <details id="cafe-review" hidden>
+        <summary>Review unresolved links</summary>
+        <p class="collection-detail" role="status" id="cafe-review-status"></p>
+        <div id="cafe-review-links"></div>
+        <button type="button" id="cafe-previous">Previous</button>
+        <button type="button" id="cafe-next">Next</button>
+      </details>
+      <details class="settings-disclosure">
+        <summary><span>Collection settings</span><span id="settings-summary"></span><span id="cafe-summary" hidden></span></summary>
+      <form class="collection-settings" id="collection-settings" aria-label="JobRight collection settings">
+        <label>Collection cutoff (%)
+        <input id="minimum-match-score" type="number" min="0" max="100" step="1" value="0"
+          required aria-describedby="collection-settings-help" disabled>
+        </label>
+        <label>Refresh JobRight
+        <select id="refresh-minutes" disabled>
+          <option value="0.25">15 seconds</option>
+          <option value="0.5">30 seconds</option>
+          <option value="1">1 minute</option>
+          <option value="2">2 minutes</option>
+          <option value="3">3 minutes</option>
+          <option value="4">4 minutes</option>
+          <option value="5">5 minutes</option>
+          <option value="6">6 minutes</option>
+          <option value="7">7 minutes</option>
+          <option value="8">8 minutes</option>
+          <option value="9">9 minutes</option>
+          <option value="10" selected>10 minutes</option>
+        </select>
+        </label>
+        <p id="collection-settings-help">Use JobRight’s Top Matched sort. Collection stops at the first score at or below the cutoff. Set 0 to collect all scores.</p>
+        <button id="save-collection-settings" type="submit" disabled>Save settings</button>
+        <p class="feedback" id="collection-settings-status" role="status"></p>
+      </form>
+      <form id="cafe-settings" class="collection-settings" hidden>
+        <label class="cafe-toggle"><input name="enabled" type="checkbox" checked>Enable HiringCafe capture</label>
+        <label class="cafe-toggle"><input name="retrySaved" type="checkbox" checked>Retry saved links in background</label>
+        <p>Runs independently of capture while a HiringCafe tab is open.</p>
+        <label class="cafe-toggle"><input name="autoScroll" type="checkbox">Auto-scroll and collect</label>
+        <p>Scan from the top, even in a background tab. Only use on results you have permission to scan.</p>
+        <label>Refresh HiringCafe after each scan
+          <select name="refreshMinutes">
+          <option value="0">Off (one scan)</option>
+          <option value="0.25">15 seconds</option>
+          <option value="0.5">30 seconds</option>
+          <option value="1">1 minute</option>
+          <option value="2">2 minutes</option>
+          <option value="3">3 minutes</option>
+          <option value="4">4 minutes</option>
+          <option value="5">5 minutes</option>
+          <option value="6">6 minutes</option>
+          <option value="7">7 minutes</option>
+          <option value="8">8 minutes</option>
+          <option value="9">9 minutes</option>
+          <option value="10" selected>10 minutes</option>
+          </select>
+        </label>
+        <label>Include title keywords
+          <textarea name="include" maxlength="2000" rows="2" placeholder="Any title"></textarea>
+        </label>
+        <div class="cafe-tags" id="include-tags"></div>
+        <label>Exclude title keywords
+          <textarea name="exclude" maxlength="2000" rows="2" placeholder="None"></textarea>
+        </label>
+        <div class="cafe-tags" id="exclude-tags"></div>
+        <p>Separate phrases with commas or new lines. Exclusions take priority.</p>
+        <label>Application provider
+          <select name="ats">
+            <option value="all">All supported providers</option>
+            <option value="greenhouse">Greenhouse</option>
+            <option value="ashby">Ashby</option>
+            <option value="lever">Lever</option>
+          </select>
+        </label>
+        <div class="cafe-options">
+          <label><input name="onePage" type="checkbox">One-page only</label>
+          <label><input name="skipApplied" type="checkbox" checked>Skip applied</label>
+          <label><input name="remote" type="checkbox">Remote only</label>
+          <label><input name="fullTime" type="checkbox">Full-time only</label>
+        </div>
+        <p>Duplicates are always skipped. Remote and full-time filters require employer confirmation.</p>
+        <button type="submit">Save settings</button>
+        <p class="feedback" id="cafe-saved" role="status"></p>
+      </form>
+      </details>
+      <p class="feedback" id="collection-error" data-tone="error" role="status" hidden></p>
+    </section>
+    <section class="scrape-results" aria-labelledby="results-title">
+      <div class="results-heading">
+        <h2 id="results-title">Collected jobs</h2>
+        <p class="collection-total" id="collection-total">0 jobs</p>
+      </div>
+      <div class="categories" role="group" aria-label="Job categories">
+        <button type="button" data-category="one-page" aria-pressed="true" aria-controls="job-results">One-page <span id="one-page-count">0</span></button>
+        <button type="button" data-category="complex" aria-pressed="false" aria-controls="job-results">Other / Complex <span id="complex-count">0</span></button>
+      </div>
+      <div class="scrape-actions" aria-label="Collected job actions" role="group">
+        <select id="discovery-filter" aria-label="Discovery source" hidden>
+          <option value="all">All sources</option>
+          <option value="jobright">JobRight</option>
+          <option value="hiringcafe">HiringCafe</option>
+        </select>
+        <input id="job-search" type="search" aria-label="Search by job title or company" placeholder="Search by job title or company" autocomplete="off">
+        <div class="result-filters">
+          <label><span id="match-label">Minimum match (%)</span>
+            <input id="filter-match-score" type="number" min="0" max="100" step="any" placeholder="Any score" aria-describedby="filter-match-status">
+          </label>
+          <label>Sort by
+            <select id="job-sort">
+              <option value="recent">Recently collected</option>
+              <option value="score">Highest match</option>
+            </select>
+          </label>
+        </div>
+        <div class="results-meta">
+          <p class="feedback" id="filter-match-status" role="status"></p>
+          <button class="quiet" id="reset-filters" type="button" hidden>Reset filters</button>
+        </div>
+        <div class="action-buttons" id="queue-actions">
+          <button id="select-all" type="button" disabled>Select results</button>
+          <button id="copy-links" type="button" disabled>Copy links</button>
+          <button id="send-selected" type="button" disabled aria-describedby="platform-detail">Send to Queue</button>
+        </div>
+        <p id="platform-detail" class="collection-detail" aria-live="polite" hidden></p>
+        <p class="feedback" id="scrape-feedback" role="status" hidden></p>
+        <details class="manage-links">
+          <summary>Manage links</summary>
+          <div class="action-buttons">
+            <button id="delete-low-scores" type="button" disabled>Delete below cutoff</button>
+            <button class="clear-links" id="clear-links" type="button" disabled>Clear category</button>
+          </div>
+        </details>
+      </div>
+      <textarea id="copy-text" rows="4" aria-label="Company, role, and link rows to copy" readonly hidden spellcheck="false"></textarea>
+      <p class="checking" id="checking" role="status" hidden><span class="checking-dot" aria-hidden="true"></span><span id="checking-status"></span></p>
+      <ul class="job-list" id="job-results" aria-label="One-page jobs" tabindex="-1"></ul>
+      <p class="job-empty" id="job-empty">Select an applicant to see collected jobs.</p>
+      <button id="show-more-jobs" class="show-more" type="button" hidden>Show more jobs</button>
+    </section>
+  </main>
+  <dialog id="delete-score-dialog" aria-labelledby="delete-score-title">
+    <form method="dialog">
+      <h2 id="delete-score-title">Delete low-scoring links?</h2>
+      <p id="delete-score-summary"></p>
+      <div class="action-buttons">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="delete" class="clear-links">Delete links</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="scrape-page.mjs"></script>
+</body>
+</html>

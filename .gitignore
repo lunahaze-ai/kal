@@ -1,0 +1,24 @@
+host-build/
+__pycache__/
+data/
+dist/
+.pytest_cache/
+.venv/
+venv/
+*.pyc
+*.db
+*.db-*
+*.sqlite*
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.pdf
+*.docx
+/clear_eric.py
+/design/
+/Auto Mode Application Review.md
+/Greenhouse Pilot Plan.md
