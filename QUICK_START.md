@@ -8,6 +8,10 @@ See the [one-time upgrade guide](Pilot-One-Time-Upgrade.txt). For versions befor
 
 Installed copies check for stable releases on GitHub every six hours when Chrome is running and Pilot is idle. Close Pilot panels and applicant settings after use. Allow a few idle minutes for activation. Only compatible application files are updated. Runtime, permissions and development checkouts require separate handling. See [Windows setup](Pilot-Windows-Setup.txt).
 
+## Fresh setup on another Windows account
+
+Sign in to that Windows account and close Chrome. If **Fresh Pilot setup** appears after you select **Install Pilot**, verify the account name. Choose **Yes** to start empty and switch all Chrome profiles on that Windows account to the new companion. Previous files stay in place. If you see **Update Pilot**, an installation already exists and its data will be preserved.
+
 ## Install once
 
 1. Open **OfferPathPilotSetup.exe** from a trusted source. Select **Install Pilot**. The installer includes Python and the companion. It registers the companion for the current Windows account.

@@ -29,13 +29,18 @@ class Setup : Form {
             if(p.ExitCode!=0) throw new Exception("Component check failed. "+err);
         }
     }
-    static void install() {
-        string manifest=Path.Combine(app(root),"host-build","manifest.json");
+    static string registration() {
         using(var old=Registry.CurrentUser.OpenSubKey(key)) {
-            if(old!=null && !string.Equals((string)old.GetValue(""),manifest,StringComparison.OrdinalIgnoreCase))
-                throw new Exception("This Windows account already uses another Pilot installation. Use its existing setup or a separate Windows account. No files were changed.");
+            return old==null ? null : (string)old.GetValue("");
         }
+    }
+    static void install(string previous, bool upgrading) {
+        string manifest=Path.Combine(app(root),"host-build","manifest.json");
         bool existing=Directory.Exists(root);
+        if(existing!=upgrading || registration()!=previous)
+            throw new Exception("Pilot setup changed. Close and reopen Setup.");
+        if(existing && previous!=null && !string.Equals(previous,manifest,StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Two Pilot installations were found. Your files and registration have been preserved.");
         if(!existing) {
             Directory.CreateDirectory(root);
             var marker=Path.Combine(root,"setup-incomplete.txt");
@@ -59,6 +64,9 @@ class Setup : Form {
                 try { if(Directory.Exists(stage)) Directory.Delete(stage,true); } catch(IOException) {}
             }
         }
+        if(registration()!=previous) throw new Exception("Pilot registration changed. Reopen Setup.");
+        if(!existing && previous!=null)
+            File.WriteAllText(Path.Combine(root,"previous-companion-path.txt"),previous);
         using(var k=Registry.CurrentUser.CreateSubKey(key)) k.SetValue("",manifest);
     }
     void copy() {
@@ -81,8 +89,17 @@ class Setup : Form {
         action.Click+=async delegate {
             try {
                 if(ready){if(upgrading) Close(); else copy();return;}
+                string previous=registration();
+                if(!upgrading && previous!=null) {
+                    var choice=MessageBox.Show(this,
+                        "Start fresh for "+Environment.UserDomainName+"\\"+Environment.UserName+"?\n\n"+
+                        "This switches Pilot for all Chrome profiles on this Windows account. The old files stay in place. No applicants, answers or queues will be copied.\n\n"+
+                        "Previous connection:\n"+previous+"\n\nClose Chrome first. Continue?",
+                        "Fresh Pilot setup",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
+                    if(choice!=DialogResult.Yes) return;
+                }
                 action.Enabled=false;ControlBox=false;action.Text="Installing and checking components…";
-                await Task.Run((Action)install);
+                await Task.Run(()=>install(previous,upgrading));
                 ready=true;
                 if(upgrading) {
                     title.Text="Pilot is ready";
