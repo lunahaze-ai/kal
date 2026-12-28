@@ -1,4 +1,4 @@
-OfferPath Bid Pilot v0.5.294 | Windows setup and job collection
+OfferPath Bid Pilot v0.5.295 | Windows setup and job collection
 
 For a fresh Windows 10 or 11 x64 account with Google Chrome. No applicant,
 resume, application answers, Python installation or API key required.
@@ -6,8 +6,8 @@ This unsigned installer does not upgrade an existing installation. If Pilot
 is already installed, use a separate Windows account for this fresh setup.
 Follow your organization's security rules. Do not disable system protections.
 
-For applicant transfer, complete steps 1 and 2, then follow the separate
-Pilot-Applicant-Transfer.txt guide. Steps 3 and 4 are optional.
+To restore a personal backup on your own laptop, complete steps 1 and 2,
+then follow Pilot-Applicant-Backup-Restore.txt. Steps 3 and 4 are optional.
 
 1. Install Pilot
 
@@ -21,7 +21,7 @@ Type chrome://extensions into Chrome's address bar and press Enter.
 Enable Developer mode, choose Load unpacked, click the folder picker's
 address bar, paste the copied path and press Enter. Choose Select Folder.
 If needed, use Copy extension folder again in Setup.
-Verify OfferPath Bid Pilot shows version 0.5.294. Pin it from Chrome's
+Verify OfferPath Bid Pilot shows version 0.5.295. Pin it from Chrome's
 puzzle-piece menu. Close Setup and skip the applicant setup tab.
 If managed Chrome blocks developer extensions, contact your administrator.
 

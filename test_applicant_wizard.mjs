@@ -51,8 +51,14 @@ try{
   if(!payload.fields.same||payload.fields.sponsor!=='Yes'||!payload.pdf||payload.extra[0][1]!=='Two weeks')throw Error('Missing values');
   el('edit').click();await waitFor(()=>!busy&&!form.hidden);
   if(!el('name').readOnly||el('sponsor').value!=='Yes'||el('extra').children.length!==1)throw Error('edit failed');
+  if(el('export-profiles').textContent!=='Backup Applicants'||el('import-profiles').textContent!=='Restore Applicants')throw Error('backup labels');
   el('export-profiles').click();
+  if(el('transfer-title').textContent!=='Backup Applicants'||el('transfer-submit').textContent!=='Download encrypted backup')throw Error('backup dialog');
   if(!el('transfer').open||!el('transfer-list').querySelector('input:checked'))throw Error('export selection');
+  el('transfer-cancel').click();
+  await new Promise(r=>setTimeout(r,30));
+  beginTransfer('import');
+  if(!el('transfer').open||el('transfer-title').textContent!=='Restore Applicants'||el('transfer-submit').textContent!=='Review backup')throw Error('restore dialog');
   el('transfer-cancel').click();
   document.body.textContent='WIZARD_OK';
 }catch(error){document.body.textContent='FAIL '+error.message;}

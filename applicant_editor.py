@@ -376,12 +376,12 @@ def export_chunk(workspace, message):
         raise ValueError("Choose an existing applicant.")
     links = applicant_sources.resolve(name, workspace)
     if not 0 < links["resume_bytes"] <= LIMIT or type(offset) is not int or not 0 <= offset < links["resume_bytes"] or offset % block:
-        raise ValueError("Check the approved PDF size and restart export.")
+        raise ValueError("Check the approved PDF size and start the backup again.")
     data, _, _ = load(workspace, name)
     raw = Path(links["resume"]).read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     if (data["version"] != message.get("version") or data["globalVersion"] != message.get("globalVersion")
             or len(raw) != links["resume_bytes"] or (offset and digest != message.get("digest"))):
-        raise ValueError("Applicant or shared answers changed. Restart the export.")
+        raise ValueError("Applicant or shared answers changed. Start the backup again.")
     return dict(chunk=base64.b64encode(raw[offset:offset+block]).decode(), digest=digest,
                 nextOffset=min(len(raw), offset+block), size=len(raw))

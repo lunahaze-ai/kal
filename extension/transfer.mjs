@@ -17,16 +17,16 @@ export async function pack(data, password) {
 }
 
 export async function unpack(file, password) {
-  if (!file || file.size > limit) throw Error('Choose a Pilot transfer file up to 96 MiB.');
+  if (!file || file.size > limit) throw Error('Choose a Pilot backup file up to 96 MiB.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const i = header.length;
-  if (!header.every((v,n)=>bytes[n]===v)) throw Error('This is not a supported Pilot transfer file.');
+  if (!header.every((v,n)=>bytes[n]===v)) throw Error('This is not a supported Pilot backup file.');
   let data;
   try {
     const key = await keyFor(password, bytes.slice(i,i+16));
     const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(i+16,i+28)},key,bytes.slice(i+28));
     data = JSON.parse(new TextDecoder().decode(plain));
-  } catch { throw Error('Incorrect password or damaged transfer file.'); }
+  } catch { throw Error('Incorrect password or damaged backup file.'); }
   if (!data?.values || !data.extra || !Array.isArray(data.people) || !data.people.length ||
       data.people.some(p=>typeof p?.fields?.name!=='string' || typeof p.pdf!=='string' ||
         !Array.isArray(p.fields.overrides) || !p.fields.extra)) throw Error('Invalid applicant data.');
@@ -40,11 +40,11 @@ export async function collectProfiles(call,names,shared,notify) {
     notify('Reading '+applicant+'…');
     const {fields} = await call('profile-load',{applicant});
     const {version,globalVersion,...profile} = fields;
-    if (globalVersion!==shared.version) throw Error('Global Answers changed. Reopen the transfer.');
+    if (globalVersion!==shared.version) throw Error('Global Answers changed. Start the backup again.');
     let offset=0, digest, pdf='';
     for (;;) {
       const part=await call('profile-export',{applicant,version,globalVersion,offset,digest});
-      if (part.nextOffset<=offset || !part.chunk || part.nextOffset>part.size) throw Error('Incomplete résumé transfer.');
+      if (part.nextOffset<=offset || !part.chunk || part.nextOffset>part.size) throw Error('Incomplete résumé backup.');
       total+=part.chunk.length;
       if(total>limit) throw Error('Select fewer applicants per file.');
       pdf+=part.chunk;

@@ -8,11 +8,12 @@
 <header><div><img src="icons/offerpath-256.png" width="32" height="32" alt="">OfferPath <span>Bid Pilot</span><small id="health">Connecting…</small></div></header>
 <main>
 <aside><p><strong>Only collecting job links?</strong> Close this tab, open Pilot in Chrome and choose Scrape → Local inbox. No applicant setup required.</p><button id="global">Global Answers</button><h2>Applicants</h2><button id="new">＋ Add applicant</button><nav id="list"></nav>
-<h2>Transfer applicants</h2>
-<button id="export-profiles">Export applicants</button>
-<button id="import-profiles">Import applicants</button>
+<h2>Personal backups</h2>
+<p>Back up your profiles or move them between your own laptops. Keep the file and password private.</p>
+<button id="export-profiles">Backup Applicants</button>
+<button id="import-profiles">Restore Applicants</button>
 <input id="transfer-file" type="file" accept=".pilot" hidden>
-<p>Shared across Chrome profiles connected to this companion.</p></aside>
+<p>Chrome profiles on this Windows account use the same local data. Your laptops do not sync automatically.</p></aside>
 <article>
 <div id="message" role="status" aria-live="polite"></div>
 <form id="editor" hidden autocomplete="off">
@@ -53,7 +54,7 @@
 <form id="transfer-form" autocomplete="off">
 <h2 id="transfer-title"></h2><p id="transfer-info"></p>
 <div id="transfer-list"></div>
-<label id="password-label">Transfer password<input id="transfer-password" type="password" autocomplete="new-password" minlength="12" required></label>
+<label id="password-label">Backup password<input id="transfer-password" type="password" autocomplete="new-password" minlength="12" required></label>
 <label id="repeat-label">Repeat password<input id="transfer-repeat" type="password" autocomplete="new-password"></label>
 <p id="transfer-status" role="status"></p>
 <footer><button id="transfer-cancel" type="button">Cancel</button><button id="transfer-submit" class="primary"></button></footer>
