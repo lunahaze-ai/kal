@@ -1,3 +1,4 @@
+import {localInbox} from './scrape-settings.mjs';
 import {scanCafeResults} from './cafe-scroll.mjs';
 import {renderPosting} from './cafe-render.mjs';
 import {createRetryScheduler, retryAlarm} from './cafe-retry.mjs';
@@ -106,6 +107,7 @@ async function queueRequest(operation, payload = {}) {
 }
 
 async function platformStatus(applicant, category = 'one-page') {
+  if (applicant === localInbox) return {bound: false, state: 'unbound'};
   const status = await queueRequest('platform-status', {applicant, category});
   if (status.bound === false && status.state === 'unbound' || status.bound === true && status.scope) return status;
   throw new Error('The companion could not confirm this applicant’s queue binding.');
@@ -593,7 +595,7 @@ async function handleScrape(message) {
     }
     else if (command === 'start') {
       if ((await collectorState(windowId)).running) throw new Error('Stop JobRight collection first.');
-      if (typeof applicant !== 'string' || !(await queueRequest('applicants')).applicants.some(p => p.name === applicant))
+      if (applicant !== localInbox && !(await queueRequest('applicants')).applicants.some(p => p.name === applicant))
         throw new Error('Select an existing applicant.');
       await cafe.start(windowId, applicant);
     } else if (command === 'stop') await cafe.stop(windowId, id);
@@ -647,6 +649,7 @@ async function handleScrape(message) {
     return result;
   }
   if (message.action === 'scrape-send') {
+    if (message.applicant === localInbox) throw new Error('Use Copy links for the local inbox.');
     const category = message.category ?? 'one-page';
     if (!['one-page', 'complex'].includes(category)) throw new Error('Choose a job category to send.');
     const categoryBinding = await platformStatus(message.applicant, category);

@@ -106,16 +106,53 @@
     return page && page.scrollHeight > page.clientHeight + 1 ? page : list;
   }
 
-  function hideSavedCard(run, id) {
-    if (run.hiddenSavedIds.has(id) || !viewport() || !document.documentElement) return;
-    if (!run.savedStyle?.isConnected) {
-      run.savedStyle = document.createElement('style');
-      run.savedStyle.textContent = '';
-      document.documentElement.append(run.savedStyle);
+  // Keep the board's virtual row measurements intact. Move the viewport instead.
+  function advanceCard(id) {
+    const list = viewport();
+    if (!list) return;
+    const rows = [...mountedJobs(list).values()];
+    const index = rows.findIndex(row => row.id === id);
+    if (index < 0) return;
+    const current = rows[index].card?.getBoundingClientRect?.();
+    if (!current?.height) return;
+    const scroll = scrollContainer(list);
+    const top = scroll === document.scrollingElement ? 0 : scroll.getBoundingClientRect?.().top;
+    const next = rows[index + 1]?.card?.getBoundingClientRect?.();
+    const distance = (next?.top ?? current.bottom) - top;
+    if (!(distance > 0) || current.top >= top + scroll.clientHeight) return;
+    scroll.scrollBy?.({top: Math.min(distance, scroll.clientHeight),
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }
+
+  function showActivity(run) {
+    if (!document.body?.append) return;
+    const badge = document.createElement('div');
+    badge.setAttribute('role', 'status');
+    badge.style.cssText = 'position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:2147483646;pointer-events:none;display:flex;align-items:center;gap:12px;padding:11px 18px;border-radius:24px;border:1px solid #bce5db;background:#effbf7;color:#164e46;box-shadow:0 4px 20px #153b3620;font:600 14px/20px system-ui';
+    const dot = document.createElement('span');
+    dot.style.cssText = 'width:9px;height:9px;border-radius:50%;background:#198673';
+    const text = document.createElement('span');
+    badge.append(dot, text);
+    document.body.append(badge);
+    run.badge = badge;
+    run.status = text;
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      dot.animate?.([{boxShadow:'0 0 0 0 #19867335'}, {boxShadow:'0 0 0 6px #19867305'}],
+        {duration:1800, direction:'alternate', iterations:Infinity, easing:'ease-in-out'});
     }
-    // JobRight virtualizes the list. Keep each row's height while scanning.
-    run.savedStyle.textContent += '\n' + hideCardRule(id, 'visibility:hidden!important');
-    run.hiddenSavedIds.add(id);
+    activity(run, 'Checking jobs');
+  }
+
+  function activity(run, phase) {
+    if (run.status) run.status.textContent = `Pilot · ${phase} · ${run.collected} collected`;
+  }
+
+  function checkAccess(page, status) {
+    const heading = page?.querySelector?.('h1, [role="alert"], [role="dialog"] h2');
+    if ([401, 403, 429].includes(status) || /too many requests|rate limit exceeded|verify (?:you are human|your identity)|access denied|unusual traffic|account (?:restricted|suspended)|just a moment\.\.\./i.test(
+        [page?.title, heading?.textContent].join(' '))) {
+      throw Object.assign(new Error('JobRight access check. Collection stopped. Check your account and any wait instructions before restarting.'), {accessStop:true});
+    }
   }
 
   function readMatchScore(root) {
@@ -269,12 +306,15 @@
     try {
       const response = await fetch(detailUrl(id), {credentials: 'include', redirect: 'error', signal: controller.signal,
         headers: {Accept: 'text/html,application/xhtml+xml'}});
+      checkAccess(null, response.status);
       if (!response.ok || jobId(response.url) !== id || signal.aborted) return null;
       const html = await response.text();
       const doc = new DOMParser().parseFromString(html, 'text/html');
+      checkAccess(doc);
       const detail = readDetail(doc);
       return {...detail, applyUrl: detail.applyUrl || readEmbeddedLink(html)};
-    } catch {
+    } catch (error) {
+      if (error?.accessStop) throw error;
       return null;
     } finally {
       clearTimeout(timer);
@@ -374,8 +414,9 @@
     if (run.excludedJobIds.has(entry.id)) return;
     run.collectedJobIds.add(entry.id);
     ++run.collected;
-    if (reply.savedApplyUrl && !run.controller.signal.aborted) hideSavedCard(run, entry.id);
-    await progress(run, true, `Collected ${run.collected} ${run.collected === 1 ? 'job' : 'jobs'}…`);
+    if (reply.savedApplyUrl && !run.controller.signal.aborted) advanceCard(entry.id);
+    activity(run, 'Collecting');
+    await progress(run, true, `Collected ${run.collected} ${run.collected === 1 ? 'job' : 'jobs'}â€¦`);
   }
 
   async function excludeLinkedIn(run, id) {
@@ -416,7 +457,17 @@
     } else if (displaysApplied(jobSurface(id))) {
       ++run.alreadyApplied;
     } else {
+      if (run.lookups) {
+        const rest = run.lookups % 20 === 0;
+        activity(run, rest ? 'Taking a minute' : 'Waiting for next job');
+        await pause(rest ? 60_000 : 6_000, run.controller.signal);
+      }
+      if (run.controller.signal.aborted) return;
+      checkAccess(document);
+      activity(run, 'Checking job');
+      ++run.lookups;
       const detail = await read();
+      checkAccess(document);
       const verified = score ?? detail?.matchScore;
       if (run.minimum != null && verified == null) {
         ++run.unscored;
@@ -448,7 +499,9 @@
       }
     }, 15_000) : undefined;
     try {
-      await progress(run, true, 'Reading JobRight jobs…');
+      showActivity(run);
+      checkAccess(document);
+      await progress(run, true, 'Reading JobRight jobsâ€¦');
       let list = viewport();
       const initialId = jobId(location.href);
       const startedOnBoard = !initialId && /^\/jobs(?:\/|$)/.test(location.pathname);
@@ -470,6 +523,7 @@
       if (list && !signal.aborted) scrollContainer(list).scrollTop = 0;
       let idle = 0;
       while (list && !signal.aborted && !atLimit() && run.boundaryScore == null && idle < 6) {
+        checkAccess(document);
         await flushExclusions(run);
         const mounted = new Map();
         for (let sample = 0; sample < 3 && !signal.aborted; ++sample) {
@@ -497,6 +551,7 @@
         // Give the next batch time to mount when the board reaches the bottom.
         await pause(idle ? 850 : 350, signal);
       }
+      checkAccess(document);
       completed = Boolean(list && !signal.aborted && !atLimit());
       retryable = startedOnBoard && !list;
       if (!run.collected && run.saveError) {
@@ -511,7 +566,7 @@
       retryable = error?.retryable === true;
     } finally {
       run.finishing = true;
-      run.savedStyle?.remove();
+      run.badge?.remove();
       if (!signal.aborted) {
         for (const id of run.pendingExclusions) {
           if (!run.excludedJobIds.has(id)) hideLinkedInInTab(id);
@@ -548,7 +603,7 @@
             ? message.minimumMatchScore : null,
           savedJobIds: new Set(Array.isArray(message.savedJobIds) ? message.savedJobIds : []),
           controller: new AbortController(), collected: 0, skipped: 0, alreadySaved: 0, alreadyApplied: 0, unscored: 0,
-          boundaryScore: null, hiddenSavedIds: new Set(),
+          boundaryScore: null, lookups: 0,
           linkedInExcluded: 0, linkedInHidden: 0, pendingExclusions: new Set(), excludedJobIds: new Set(), collectedJobIds: new Set()};
         activeRun = run;
         reply({ok: true});

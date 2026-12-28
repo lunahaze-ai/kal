@@ -1,3 +1,5 @@
+// A colon cannot occur in a Windows applicant filename.
+export const localInbox = 'pilot:local-links';
 export const defaultScrapeSettings = Object.freeze({minimumMatchScore: 0, refreshMinutes: 10});
 
 export function validScrapeSettings(value) {

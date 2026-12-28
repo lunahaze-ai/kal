@@ -5215,15 +5215,17 @@ def application_history(request, workspace=WORKSPACE, history_path=None):
     return {"history": store.history(action, applicant, posting, attempt, outcome, evidence, legacy_path, platform=request.get("platform"))}
 
 
+LOCAL_INBOX = "pilot:local-links"
+
 def scrape_request(message):
     operation = message["operation"]
     identity = {key: message[key] for key in ("applicant", "scope") if message.get(key) is not None}
     if operation == "scrape-cafe":
         from cafe_store import capture, discovery_links, retry_backlogs
         if isinstance(message.get("discovery"), dict) and message["discovery"].get("action") == "backlogs":
-            return retry_backlogs(STORE, applicant_sources.discover(WORKSPACE))
+            return retry_backlogs(STORE, [*applicant_sources.discover(WORKSPACE), LOCAL_INBOX])
         applicant = message.get("applicant")
-        if not isinstance(applicant, str) or applicant not in applicant_sources.discover(WORKSPACE):
+        if not isinstance(applicant, str) or applicant not in [LOCAL_INBOX, *applicant_sources.discover(WORKSPACE)]:
             raise ValueError("Choose an existing applicant.")
         if isinstance(message.get("discovery"), dict):
             return discovery_links(STORE, applicant, message.get("scope"), message["discovery"])

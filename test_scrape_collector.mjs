@@ -265,7 +265,7 @@ function jobAnchor(id, title, company, href = detailHref(id)) {
   };
 }
 
-async function collectorFixture({location, document, fetch, parsed = {},
+async function collectorFixture({location, document, fetch, parsed = {}, delays = [],
   jobReply = message => ({ok: true, savedApplyUrl: message.job.applyUrl}), reinject = false, sessionStorage}) {
   const source = await readFile(new URL('./extension/scrape-collector.js', import.meta.url), 'utf8').catch(error => {
     if (error.code !== 'ENOENT') throw error;
@@ -279,7 +279,7 @@ async function collectorFixture({location, document, fetch, parsed = {},
   const context = vm.createContext({
     window: actualWindow, location, document, fetch, URL, AbortController, Event, sessionStorage,
     DOMParser: class { parseFromString(html) { return parsed[html]; } },
-    setTimeout: (callback, delay) => setTimeout(callback, delay > 3000 ? delay : 0), clearTimeout,
+    setTimeout: (callback, delay) => { delays.push(delay); return setTimeout(callback, delay === 4500 ? delay : 0); }, clearTimeout,
     chrome: {runtime: {onMessage: {addListener: handler => {
       assert.equal(listen, undefined, 'reinjection must not register a second collector');
       listen = handler;
@@ -396,11 +396,14 @@ test('JobRight starts at the top and stops at the first score at the cutoff', as
   });
   const list = {scrollTop: 60, clientHeight: 100, scrollHeight: 200,
     querySelectorAll: () => list.scrollTop === 0 ? cards : cards.slice(-1)};
-  let savedStyle;
+  const moves = [];
+  list.getBoundingClientRect = () => ({top: 10});
+  list.scrollBy = options => moves.push(options.top);
+  cards.forEach((anchor, i) => {
+    anchor.closest().getBoundingClientRect = () => ({top:10+i*50,height:48});
+  });
   const document = {...jobDetail(),
-    querySelector: selector => selector.includes('jobs-page-main-content') ? {querySelector: () => list} : null,
-    documentElement: {append(style) { savedStyle = style; style.isConnected = true; }},
-    createElement: () => ({remove() { this.isConnected = false; }})};
+    querySelector: selector => selector.includes('jobs-page-main-content') ? {querySelector: () => list} : null};
   const fetched = [];
   const {send, complete, sent} = await collectorFixture({location: new URL(origin + '/jobs/recommend'), document,
     fetch: async url => {
@@ -414,10 +417,7 @@ test('JobRight starts at the top and stops at the first score at the cutoff', as
   assert.deepEqual(fetched, ['high', 'unknown']);
   assert.deepEqual(sent.filter(message => message.type === 'offerpath-scrape-job')
     .map(({job}) => [job.id, job.matchScore]), [['high', 88]]);
-  assert.match(savedStyle.textContent, /\/jobs\/info\/high"/);
-  assert.match(savedStyle.textContent, /visibility:hidden/);
-  assert.equal(savedStyle.isConnected, false, 'the board is visible while waiting for refresh');
-  assert.doesNotMatch(savedStyle.textContent, /\/jobs\/info\/(?:equal|later)"/);
+  assert.deepEqual(moves, [50], 'advance by one row without hiding cards');
   assert.match(sent.at(-1).message, /Reached 75%/);
   assert.equal(sent.at(-1).completed, true);
 });
@@ -674,4 +674,30 @@ test('stop aborts an in-flight detail read and prevents later collected rows', a
   assert.equal(aborted, true);
   assert.equal(sent.some(item => item.type === 'offerpath-scrape-job'), false);
   assert.match(sent.at(-1).message, /stopped/i);
+});
+
+test('JobRight spaces lookups, rests after twenty and stops on rate limits without refreshing', async () => {
+  const cards = Array.from({length:22}, (_, i) => jobAnchor('j'+i, 'Engineer', 'Example'));
+  const list = {scrollTop:0, clientHeight:100, scrollHeight:100, querySelectorAll:() => cards};
+  let requests = 0, badge, removed = false;
+  const delays = [];
+  const document = {
+    body:{append(node) { badge = node; }},
+    createElement:() => ({style:{}, setAttribute(){}, append(dot, text){ this.status = text; },
+      remove(){ removed = true; }}),
+    querySelector: selector => selector.includes('jobs-page-main-content') ? {querySelector: () => list} : null,
+  };
+  const {send, complete, sent} = await collectorFixture({location:new URL(origin+'/jobs/recommend'), document, delays,
+    parsed:{detail:jobDetail('Engineer', 'Example', greenhouse)},
+    fetch:async url => ++requests === 21 ? {ok:false, status:429} : {ok:true, url, text:async () => 'detail'}});
+  send({type:'offerpath-scrape-start'});
+  await complete;
+  assert.equal(requests, 21);
+  assert.equal(delays.filter(ms => ms === 6000).length, 19);
+  assert.equal(delays.filter(ms => ms === 60000).length, 1);
+  assert.match(badge.status.textContent, /20 collected/);
+  assert.equal(removed, true);
+  assert.match(sent.at(-1).message, /access check/);
+  assert.equal(sent.at(-1).completed, false);
+  assert.ok(!sent.at(-1).retryable);
 });

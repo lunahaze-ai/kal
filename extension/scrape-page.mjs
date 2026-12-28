@@ -1,3 +1,4 @@
+import {localInbox} from './scrape-settings.mjs';
 import {cafePanel, cafeVisible, sourceJobs} from './cafe-panel.mjs';
 import {canonicalPostingUrl} from './form.mjs';
 import {showVersionBadge} from './update.mjs';
@@ -256,7 +257,9 @@ function connectScrapePage() {
     applicant.disabled = !applicantsAvailable || sending || clearing || state.running || state.discovery?.run?.active || Boolean(pendingCollection);
     const currentBinding = category === 'complex' ? state.complexPlatform : state.platform;
     const destinationReady = currentBinding?.bound === true || category === 'one-page' && currentBinding?.bound === false;
-    sendSelected.disabled = !validFilter || !applicantsAvailable || !applicant.value || !selectedCount || sending || clearing
+    const local = applicant.value === localInbox;
+    sendSelected.hidden = local;
+    sendSelected.disabled = local || !validFilter || !applicantsAvailable || !applicant.value || !selectedCount || sending || clearing
       || !destinationReady || Boolean(connectionError) || currentBinding?.state === 'unavailable';
     sendSelected.classList.toggle('primary', !sendSelected.disabled);
     setText(sendSelected, sending ? 'Sending…' : selectedCount ? `Send ${selectedCount} to Queue` : 'Send to Queue');
@@ -267,7 +270,7 @@ function connectScrapePage() {
         : !currentBinding ? 'Checking queue…'
           : category === 'one-page' ? 'Destination · Local application queue'
             : 'Pair a Complex queue to send these jobs.';
-    setText(route, destination);
+    setText(route, local ? 'Saved on this laptop. Copy links copies all filtered results in this category.' : destination);
     route.hidden = !applicant.value;
     for (const checkbox of results.querySelectorAll('input[data-job-id]')) {
       checkbox.checked = selected.has(checkbox.dataset.jobId);
@@ -380,11 +383,13 @@ function connectScrapePage() {
           person.readiness && person.readiness !== 'ready' ? `${person.name} (needs setup)` : person.name,
           person.name,
         ]);
+        options.push(['Local inbox · no applicant needed', localInbox]);
         const key = JSON.stringify(options);
         if (key !== applicantsKey) {
           const previous = state.running ? state.applicant : state.discovery?.run?.active ? state.discovery.run.applicant : applicant.value;
           applicant.replaceChildren(new Option('Select applicant', ''), ...options.map(option => new Option(...option)));
           if (options.some(([, name]) => name === previous)) applicant.value = previous;
+          else if (!previous && options.length === 1) applicant.value = localInbox;
           applicantsKey = key;
         }
         applicantsAvailable = options.length > 0;
@@ -688,9 +693,8 @@ function connectScrapePage() {
     window.clearInterval(stateTimer);
     chrome.storage.onChanged.removeListener(roleChanged);
   }, {once: true});
-  refreshState();
   loadSettings();
-  refreshApplicants();
+  refreshApplicants().then(refreshState);
 }
 
 if (typeof document !== 'undefined') connectScrapePage();

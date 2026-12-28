@@ -11,6 +11,10 @@
 
 This build is unsigned and distributed outside the Chrome Web Store. Follow your organization's installation rules. If Chrome blocks developer extensions, ask your administrator for a supported deployment. Do not turn off operating system protections.
 
+## Collect links without an applicant
+
+Close the applicant setup tab. Open Pilot on JobRight and choose **Scrape**. Under **Save to**, use **Local inbox** and choose **Start collecting**. Use **Copy links** for each filtered category. See [the second-laptop guide](Pilot-Windows-Setup.txt) for setup and transfer instructions.
+
 ## Add a person
 
 1. Use the applicant page that opens automatically or go to **Extensions → OfferPath Bid Pilot → Details → Extension options**.

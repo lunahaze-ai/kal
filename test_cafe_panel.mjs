@@ -19,7 +19,7 @@ function fixture(scenario) {
   const jobs = [{...base,id:'a',title:'Platform Engineer',matchScore:92}];
   if (discovery.onSource) jobs.push({...base,id:'b',title:'Senior AI Engineer',discoverySource:'hiringcafe',matchScore:null},
     {...base,id:'c',title:'Full Stack Engineer',discoverySource:'hiringcafe',category:'complex'});
-  const people = [{name:'Alex Morgan',readiness:'ready'}];
+  const people = scenario==='jobright' ? [] : [{name:'Alex Morgan',readiness:'ready'}];
   const event = {addListener(){},removeListener(){}};
   window.chrome = {runtime:{getManifest:()=>({version:'0.5.287'}),sendMessage:async m=>{
     if(m.command==='review') return {ok:true,result:{links:[{link:'https://hiringcafe.com/job/example-engineer',reason:'restricted'}],total:1}};
@@ -36,7 +36,11 @@ function fixture(scenario) {
   window.addEventListener('load',async()=>{
     try {
       await delay();
-      change('scrape-applicant','Alex Morgan');
+      if (scenario==='jobright') {
+        check(el('scrape-applicant').value==='pilot:local-links','local default');
+        check(!el('collector').disabled && !el('copy-links').disabled,'collect and copy');
+        check(el('send-selected').hidden,'queue hidden');
+      } else change('scrape-applicant','Alex Morgan');
       await delay();
       check(el('scrape-title').textContent.includes(discovery.onSource?'HiringCafe':'JobRight'),'heading');
       if (discovery.onSource) {

@@ -48,7 +48,7 @@ class Setup : Form {
     }
     void copy() {
         Clipboard.SetText(Path.Combine(app(root),"extension"));
-        body.Text="The extension folder path is on your clipboard.\n\n1. In Chrome, open chrome://extensions and enable Developer mode.\n2. Click Load unpacked. Paste the path into the folder box and select it.\n3. Open OfferPath Bid Pilot and choose Set up applicants.\n\nRepeat in each Chrome profile. No extension ID is needed.";
+        body.Text="The extension folder path is on your clipboard.\n\n1. In Chrome, open chrome://extensions and enable Developer mode.\n2. Click Load unpacked. Paste the path into the folder box and select it.\n3. Open OfferPath Bid Pilot and choose Scrape for links only.\n\nRepeat in each Chrome profile. No extension ID is needed.";
     }
     Setup() {
         Text="OfferPath  •  Pilot setup"; ClientSize=new Size(570,318);

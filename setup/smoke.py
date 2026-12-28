@@ -35,6 +35,14 @@ def verify(home):
             assert reply['ok']==expected,reply
             return reply
         assert call('applicants')['applicants']==[]
+        local = 'pilot:local-links'
+        job = dict(id='example1', title='Engineer', company='Example', applyUrl='https://example.org/jobs/1',
+                   sourceUrl='https://jobright.ai/jobs/info/example1')
+        call('scrape-upsert',applicant=local,job=job)
+        assert call('scrape-list',applicant=local)['jobs'][0]['applyUrl']==job['applyUrl']
+        call('scrape-handoff-add',False,applicant=local,jobIds=['example1'])
+        assert call('applicants')['applicants']==[]
+        print('Local collection without a profile passed',flush=True)
         defaults=call('global-load')['values']
         cfg=call('global-save',values=defaults,globalVersion='',extra=[['Example preference','Shared']])
         call('global-save',False,values=defaults,globalVersion='')

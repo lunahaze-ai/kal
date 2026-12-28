@@ -1,0 +1,45 @@
+OfferPath Bid Pilot v0.5.293 | Collect job links on Windows
+
+For a fresh Windows 10 or 11 x64 account with Google Chrome. No applicant,
+resume, application answers, Python installation or API key required.
+This unsigned installer does not upgrade an existing installation. If Pilot
+is already installed, use a separate Windows account for this fresh setup.
+Follow your organization's security rules. Do not disable system protections.
+
+1. Install Pilot
+
+Download OfferPathPilotSetup.exe from the Assets section of this release.
+Open it and choose Install Pilot. Keep the Connect Chrome window open.
+Setup copies the extension folder path to your clipboard.
+
+2. Connect Chrome once
+
+Type chrome://extensions into Chrome's address bar and press Enter.
+Enable Developer mode, choose Load unpacked, click the folder picker's
+address bar, paste the copied path and press Enter. Choose Select Folder.
+If needed, use Copy extension folder again in Setup.
+Verify OfferPath Bid Pilot shows version 0.5.293. Pin it from Chrome's
+puzzle-piece menu. Close Setup and skip the applicant setup tab.
+If managed Chrome blocks developer extensions, contact your administrator.
+
+3. Collect jobs
+
+Open JobRight in Chrome, sign in and set your job filters. Open the Pilot
+extension in that window and choose Scrape. If you see Apply, use Settings
+and choose Switch this window to Scrape.
+Under Save to, use Local inbox. Choose Start collecting. Pilot waits six
+seconds between new job lookups and one minute after each 20 lookups.
+Use Stop collecting to end the run and cancel scheduled refreshes.
+For HiringCafe, open a search, enable capture in Collection settings,
+review the filters and start capture. Only collect where permitted.
+If a site limits access, stop and follow its instructions.
+
+4. Move links to another laptop
+
+In Collected jobs, choose a category and filter the results. Click Copy links
+to copy all matching rows in that category. Paste into a private document
+and transfer it to the other laptop. Repeat for other categories as needed.
+Review the links before using them. In Pilot Apply, select the right applicant
+and paste supported job rows into Queue. Local inbox cannot send applications.
+There is no automatic cross-laptop sync. Chrome profiles on this Windows
+account share the inbox. Keep the local data folder private.
