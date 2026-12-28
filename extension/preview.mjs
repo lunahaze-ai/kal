@@ -1,5 +1,6 @@
 import {createImportStatus} from './queue-import.mjs';
 import {formFieldProgress} from './form.mjs';
+import {createSyncView} from './sync-view.mjs';
 import {showVersionBadge} from './update.mjs';
 import {applicationBlocker, canParkAside, canReviewLater, preparationProgressKey} from './queue.mjs';
 import {queueRevisionKey} from './queue-storage.mjs';
@@ -64,6 +65,7 @@ const pendingActions = new Set();
 
 element('version').textContent = `Version ${chrome.runtime.getManifest().version}`;
 showVersionBadge(element('version-badge'));
+const syncView = createSyncView(element,request);
 
 async function request(action, payload = {}) {
   let reply;
@@ -76,11 +78,8 @@ async function request(action, payload = {}) {
   }
   if (!reply || reply.transport) connectionLost(reply?.error, reply?.retryAfter);
   if (!reply?.ok && reply?.error?.includes('app.offerpath.bid')) {
-    applicant.replaceChildren(new Option('Sign in to OfferPath', ''));
-    applicantReadiness.clear();
-    mode = 'single';
-    render([]);
-    connectionLost(reply.error);
+    syncView.paint({state:'offline'});
+    clearSessionView(Error(reply.error));
   }
   if (!reply?.ok) throw new Error(reply?.error || 'OfferPath Bid’s background worker did not respond.');
   return reply.result;
@@ -333,6 +332,7 @@ function switchView(next) {
 }
 
 function updateMode() {
+  if (speedApply.getAttribute('aria-busy') !== 'true') setSpeedApplyStarting(false);
   element('auto').setAttribute('aria-pressed', String(mode === 'auto'));
   element('single').setAttribute('aria-pressed', String(mode === 'single'));
 }
@@ -404,13 +404,13 @@ function drawCurrent(job, waiting) {
   element('field-actions').dataset.jobId = job?.id ?? '';
   box.replaceChildren();
   const card = append(box, 'div', '');
-  card.className = 'job';
+  card.className = job ? 'job' : 'job empty-job';
   const identity = job ? description(job) : null;
   const title = append(card, 'div', '');
-  append(title, 'h3', identity?.role ?? 'No application open');
+  append(title, 'h3', identity?.role ?? (waiting ? 'Ready for the next job' : applicant.value ? 'No application open' : 'Choose an applicant'));
   const meta = append(title, 'div', '');
   meta.className = 'job-meta';
-  append(meta, 'p', identity?.employer ?? (waiting ? 'Waiting in queue' : 'Add job links to get started'));
+  append(meta, 'p', identity?.employer ?? (waiting ? 'Your queue has jobs ready to prepare.' : 'Open a job in this tab or add links in Queue.'));
   if (job?.tabId != null) {
     const button = addButton(meta, identity.provider, 'show', () => ({id: job.id}));
     button.className = 'provider';
@@ -572,7 +572,7 @@ function render(jobs) {
   // Another browser may have pending jobs even when this window is empty.
 
   element('clear-waiting').title = applicant.value
-    ? `Clear all jobs for ${applicant.value} across browsers, including submitted, skipped, Review later and Verify submission. Duplicate protection stays on.`
+    ? `Clear all jobs for ${applicant.title} across browsers, including submitted, skipped, Review later and Verify submission. Duplicate protection stays on.`
     : 'Select an applicant first.';
   drawCurrent(current, queued.length);
   drawList('queue-results', queued, 'The queue is empty.');
@@ -854,6 +854,7 @@ usageButton.addEventListener('click', () => {
   const permission = chrome.permissions.request(claudeUsagePermission).catch(() => false);
   void refreshDraftingUsage(true, permission);
 });
+element('dismiss-settings').addEventListener('click',()=>element('settings-dialog').close());
 element('settings').addEventListener('click', async () => {
   await readDraftSettings().then(showDraftSettings)
     .catch(error => notice(error.message));
@@ -1050,7 +1051,7 @@ function setSpeedApplyStarting(starting) {
   speedApply.setAttribute('aria-busy', String(starting));
   speedApply.querySelector('[data-icon]').hidden = starting;
   speedApply.querySelector('.run-spinner').hidden = !starting;
-  element('speed-apply-label').textContent = starting ? 'Starting…' : 'Speed-apply';
+  element('speed-apply-label').textContent = starting ? 'Starting…' : mode === 'auto' ? 'Auto apply to current tab' : 'Prepare current tab';
 }
 
 speedApply.addEventListener('click', () => enqueueApplications(speedApply, {current: true}));
@@ -1086,7 +1087,13 @@ switchToScrape.addEventListener('click', async () => {
 
 async function refreshApplicants() {
   const selected = applicant.value;
-  const applicants = await request('applicants');
+  let applicants;
+  try {
+    applicants = await syncView.read(true);
+  } catch (error) {
+    clearSessionView(error);
+    throw error;
+  }
   if (element('first-applicant')) element('first-applicant').hidden = applicants.length > 0;
   const issues = element('profile-issues');
   if (issues) {
@@ -1102,9 +1109,7 @@ async function refreshApplicants() {
 }
 
 async function reloadApplicants() {
-  const button = element('refresh-profiles');
-  if (button?.disabled) return;
-  if (button) button.disabled = true;
+  if (element('refresh-profiles').disabled) return;
   try {
     await refreshApplicants();
     await refreshSubmissionMode();
@@ -1112,10 +1117,25 @@ async function reloadApplicants() {
   } catch (error) {
     notice(error.message);
   } finally {
-    if (button) button.disabled = false;
+    syncView.updateStatus();
   }
 }
-element('refresh-profiles')?.addEventListener('click', reloadApplicants);
+function clearSessionView(error) {
+  applicant.replaceChildren(new Option('Sign in to OfferPath', ''));
+  applicantReadiness.clear();
+  element('profile-issues').hidden=true;
+  element('profile-issues').textContent='';
+  mode='single';
+  render([]);
+  connectionLost(error.message);
+}
+element('refresh-profiles').addEventListener('click',()=>connected ? reloadApplicants() : connect());
+const syncTimer = setInterval(()=>{
+  if (document.hidden) return;
+  if (connected) syncView.read(false).catch(clearSessionView);
+  if (element('pilot-sync').open) syncView.updateStatus();
+},60000);
+window.addEventListener('unload',()=>clearInterval(syncTimer),{once:true});
 window.addEventListener('focus', () => {
   if (connected) reloadApplicants();
   else connect();
@@ -1126,7 +1146,7 @@ decorate(document);
 function connectionLost(reason, retryAfter = 0) {
   connected = false;
   const chip = element('connection-chip');
-  chip.textContent = reason?.includes('app.offerpath.bid') ? 'OfferPath sign-in required' : 'Companion unavailable';
+  chip.textContent = reason?.includes('app.offerpath.bid') ? 'OfferPath unavailable' : 'Companion unavailable';
   chip.dataset.state = 'offline';
   element('offline-message').textContent = reason || 'The local companion did not respond.';
   element('connection-recovery').hidden = false;

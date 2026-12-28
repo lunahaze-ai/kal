@@ -5518,11 +5518,18 @@ def serve(stdin, stdout, activity=None):
                 except (OSError, sqlite3.Error):
                     result = {"ok": False, "error": "Could not access the local scraper inbox or handoff storage."}
             elif message.get("operation") == "extension-version":
+                import pilot_update
+                result = {}
                 if message.get("idle") is True or message.get("busy") is True:
-                    import pilot_update
-                    pilot_update.idle(busy=message.get("busy") is True)
+                    result["fetch"] = bool(pilot_update.idle(busy=message.get("busy") is True))
+                if message.get("status") is True:
+                    result["update"] = pilot_update.status()
                 manifest = json.loads(read_text(HERE / "extension" / "manifest.json"))
-                result = {"version": manifest["version"]}
+                result["version"] = manifest["version"]
+            elif operation == "update-fetch":
+                import pilot_update
+                pilot_update.check_release()
+                result = {"update": pilot_update.status()}
             elif operation == "drafting-usage":
                 result = codex_usage()
             elif message.get("operation") == "ollama-test":

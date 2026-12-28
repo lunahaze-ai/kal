@@ -65,9 +65,28 @@ class Updates(unittest.TestCase):
         self.assertEqual((self.app/"host.py").read_bytes(),b"# example")
 
     def test_throttle_and_ignore_checkout(self):
-        with patch.object(u.subprocess,"Popen") as start:
-            u.idle(self.root)
-            start.assert_not_called()
-            u.idle(self.app)
-            u.idle(self.app)
-            start.assert_called_once()
+        self.assertFalse(u.idle(self.root))
+        self.assertTrue(u.idle(self.app,busy=True))
+        self.assertFalse(u.idle(self.app))
+        self.assertEqual(u.status(self.app),"checking")
+        with patch.object(u,"download",side_effect=OSError()):
+            u.check_release(self.app)
+        self.assertEqual(u.status(self.app),"retry")
+        self.assertFalse(u.idle(self.app))
+        os.utime(self.folder/"error.txt",(1000,1000))
+        self.assertTrue(u.idle(self.app,busy=True))
+        with patch.object(u,"download",return_value=json.dumps(dict(self.release,prerelease=True))):
+            u.check_release(self.app)
+        self.assertEqual(u.status(self.app),"current")
+        self.assertFalse(u.idle(self.app))
+
+    def test_new_site_requires_explicit_installer(self):
+        manifest = dict(self.old,version="0.5.296",host_permissions=["https://app.offerpath.bid/*"])
+        self.files[u.MANIFEST]=json.dumps(manifest).encode()
+        with self.assertRaisesRegex(ValueError,"Permission"):
+            u.apply(self.app,self.files,"0.5.296")
+        self.assertTrue(u.apply(self.app,self.files,"0.5.296",manual=True))
+        manifest.update(version="0.5.297",host_permissions=["https://other.example/*"])
+        self.files[u.MANIFEST]=json.dumps(manifest).encode()
+        with self.assertRaisesRegex(ValueError,"Permission"):
+            u.apply(self.app,self.files,"0.5.297",manual=True)

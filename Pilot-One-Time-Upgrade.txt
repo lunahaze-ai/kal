@@ -1,14 +1,14 @@
-OfferPath admin integration test build - manual install required
+OfferPath sync dashboard - manual update from 0.5.298 or earlier
 
 Use a test Windows account if possible. If upgrading, back up first and
 choose Update Pilot to keep local data. Avoid Fresh installation on your
 main account. Chrome may ask for permission to access app.offerpath.bid.
-This prerelease requires the matching OfferPath 4.32.1 server or newer.
+Use OfferPath 4.33.1 or newer for shared answers.
 
 For Apply, sign in as an admin at https://app.offerpath.bid/settings#pilot
 in the same Chrome profile. Keep this tab open. In Settings > Bid Pilot,
 confirm Global answers, select an enabled mailbox, add a profile and a
-PDF up to 2 MB. Save, open Pilot and choose Refresh applicants.
+PDF up to 2 MB. Save, open Pilot and expand OfferPath and choose Sync now.
 Start in Single mode. Verify the selected name, mailbox and answers.
 Review verification emails in the matching inbox and enter codes by hand.
 Only a confirmed employer receipt counts as a successful application.
@@ -19,7 +19,7 @@ The backup and restore tools cover local profiles only. Scraping and
 job queues stay local. Automatic update instructions below apply to
 compatible stable releases only.
 
-OfferPath Bid Pilot v0.5.299 | One-time Windows upgrade
+OfferPath Bid Pilot v0.5.300 | One-time Windows upgrade
 
 For Pilot versions before v0.5.296, run this upgrade once on each
 Windows account that uses Pilot. Versions v0.5.296 and later support
@@ -38,7 +38,7 @@ and password private. This backup does not include queues or history.
 2. Run the installer once
 
 Download OfferPathPilotSetup.exe from the official release page:
-https://github.com/lunahaze-ai/kal/releases/tag/v0.5.299
+https://github.com/lunahaze-ai/kal/releases/tag/v0.5.300
 
 Close all Chrome windows. Run the downloaded file on the same Windows
 account as before. Choose Update Pilot and wait for Done. The installer
@@ -49,14 +49,14 @@ you are using the original Windows account before continuing.
 3. Verify
 
 Reopen Chrome. Enter chrome://extensions in the address bar. Check that
-OfferPath Bid Pilot is enabled and shows 0.5.299. Click Reload on the
+OfferPath Bid Pilot is enabled and shows 0.5.300. Click Reload on the
 Pilot card if needed. Keep your existing extension and its folder.
 Open Pilot and check your profiles, settings and queues. You do not need
 to restore a backup after a normal upgrade.
 
 4. Future releases
 
-While Chrome runs, idle installer-based copies check GitHub for a newer
+While Chrome runs, installer-based copies check GitHub for a newer
 stable release every six hours. Close Pilot panels and applicant settings
 in all profiles after use. Leave Chrome running for a few idle minutes.
 Pilot checks the download against the SHA-256 digest published by GitHub

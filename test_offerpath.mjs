@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sync, authorize, receipt} from './extension/offerpath.mjs';
+import {describeSync} from './extension/sync-view.mjs';
+import {dashboard, sync, authorize, receipt} from './extension/offerpath.mjs';
 
 test('admin session, profile revision, and verification metadata only', async () => {
   const store = {}, waits = [];
@@ -16,6 +17,7 @@ test('admin session, profile revision, and verification metadata only', async ()
       remove:async keys=>[].concat(keys).forEach(k=>delete store[k]),
     }},
   };
+  chrome.storage.local = chrome.storage.session;
   let accounts = [account];
   globalThis.fetch = async (url,opts)=>{
     if (url==='/api/auth/session') return Response.json(session);
@@ -27,6 +29,14 @@ test('admin session, profile revision, and verification metadata only', async ()
     return Response.json({ok:true});
   };
   const [a] = await sync(async (op,args)=>args.profile ? {applicant:{name:args.name+' · '+args.key}} : {missing:true});
+  const native = async (op,args)=>op==='pilot-current'?{current:true}:{applicant:{name:args.name+' · '+args.key}};
+  const good = await dashboard(native,true);
+  assert.equal(describeSync(good).healthy,true);
+  assert.ok(good.last);
+  assert.equal(good.synced,1);
+  defaults.version='shared-only-';
+  assert.equal((await dashboard(native)).globals,'Not configured');
+  defaults.version='v1';
   const job = {id:crypto.randomUUID(),tabId:2,company:'Example',applicant:a.name,url:'private'};
   await authorize(job);
   await assert.rejects(authorize(job,async()=>({current:false})),/changed on this laptop/);
@@ -37,6 +47,11 @@ test('admin session, profile revision, and verification metadata only', async ()
   });
   assert.equal(batch[0].readiness,'needs_setup');
   assert.equal(batch[1].name,a.name);
+  const partial = await dashboard(native);
+  assert.equal(partial.total,2);
+  assert.equal(partial.synced,1);
+  assert.equal(partial.last,good.last);
+  assert.equal(describeSync(partial).healthy,false);
   accounts = [account];
   await receipt(job,'blocked:challenge');
   await receipt(job,'blocked:challenge');
@@ -48,7 +63,10 @@ test('admin session, profile revision, and verification metadata only', async ()
   delete account.generation;
   defaults.version='v2';
   await assert.rejects(authorize(job));
+  session.role=null;
+  assert.equal((await dashboard(native)).state,'signed-out');
   session.role='bidder';
+  assert.equal((await dashboard(native)).state,'denied');
   await assert.rejects(authorize(job),/admin/);
   session.role='admin';
   location.origin='https://example.org';

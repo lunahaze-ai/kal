@@ -57,3 +57,8 @@ details[open] summary{margin-bottom:16px}
 #transfer-status{white-space:pre-line;overflow-wrap:anywhere}
 #transfer [hidden]{display:none}
 #transfer footer{display:flex;justify-content:flex-end;gap:10px}
+
+.managed-banner{max-width:996px;margin:24px auto 0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 22px;background:#e5efff;border-radius:14px;color:#1f417a}
+.managed-banner p{margin:4px 0 0;font-size:14px}
+.managed-banner a{border-radius:9px;background:#2359c9;color:white;text-decoration:none;font-weight:600;padding:10px 15px}
+@media(max-width:1060px){.managed-banner{margin-inline:20px}}

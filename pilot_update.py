@@ -6,7 +6,6 @@ import io
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import time
@@ -109,15 +108,20 @@ def write(path, data):
         temp.unlink(missing_ok=True)
 
 
-def apply(app, files, expected):
+def apply(app, files, expected, *, manual=False):
     old = json.loads((app/MANIFEST).read_bytes())
     new = json.loads(files[MANIFEST])
     if version(expected) <= version(old["version"]):
         return False
     if new["version"] != expected or not old.get("key") or any(
-        old.get(k) != new.get(k) for k in ("key","permissions","optional_permissions",
-        "host_permissions","optional_host_permissions","manifest_version","minimum_chrome_version")):
-        raise ValueError("Extension identity or permissions changed")
+        old.get(k) != new.get(k) for k in ("key","manifest_version","minimum_chrome_version")):
+        raise ValueError("Extension identity changed")
+    for key in ("permissions","optional_permissions","host_permissions","optional_host_permissions"):
+        before, after = set(old.get(key, [])), set(new.get(key, []))
+        if manual and key == "host_permissions":
+            before.add("https://app.offerpath.bid/*")
+        if after - before:
+            raise ValueError("Permission upgrade required")
     if files["requirements.txt"] != (app/"requirements.txt").read_bytes():
         raise ValueError("Runtime upgrade required")
     for required in ["host.py","pilot_update.py","extension/background.js","extension/update.mjs",
@@ -170,6 +174,44 @@ def fetch(app, folder):
         write(folder/"ready.json",json.dumps(meta).encode())
 
 
+def status(app=APP):
+    if not installed(app):
+        return "development"
+    folder = app/"data/updates"
+    try:
+        if (folder/"ready.json").exists():
+            return "staged"
+        if (folder/"checking").exists():
+            return "checking"
+        if (folder/"error.txt").exists():
+            return "manual" if (folder/"error.txt").read_text().strip() in (
+                "Permission upgrade required","Runtime upgrade required","Extension identity changed") else "retry"
+        return "current" if (folder/"checked").exists() else "pending"
+    except OSError:
+        return "pending"
+
+
+def check_release(app=APP):
+    """Run in a dedicated native messaging process, independent of application work."""
+    if not installed(app):
+        return
+    folder = app/"data/updates"
+    try:
+        with exclusive(folder):
+            if not (folder/"checking").exists() or (folder/"ready.json").exists():
+                return
+            try:
+                fetch(app,folder)
+                (folder/"checked").touch()
+                (folder/"error.txt").unlink(missing_ok=True)
+            except Exception as exc:
+                write(folder/"error.txt",type(exc).__name__.encode())
+            finally:
+                (folder/"checking").unlink(missing_ok=True)
+    except OSError:
+        return
+
+
 def idle(app=APP, *, busy=False):
     if not installed(app):
         return
@@ -179,11 +221,10 @@ def idle(app=APP, *, busy=False):
         active = folder/"last-busy"
         if busy:
             active.touch()
-            return
         with exclusive(folder):
             ready = folder/"ready.json"
-            if ready.exists() and any(p.exists() and 0 <= time.time()-p.stat().st_mtime < 150
-                                      for p in (ready, active)):
+            if ready.exists() and (busy or any(p.exists() and 0 <= time.time()-p.stat().st_mtime < 150
+                                      for p in (ready, active))):
                 return
             if ready.exists():
                 try:
@@ -198,13 +239,15 @@ def idle(app=APP, *, busy=False):
                     ready.unlink(missing_ok=True)
                     (folder/"package.bin").unlink(missing_ok=True)
                 return
-            checked = folder/"checked"
-            if checked.exists() and 0 <= time.time()-checked.stat().st_mtime < INTERVAL:
-                return
-            checked.touch()
-            subprocess.Popen([sys.executable,"-E","-s","-B",str(app/"pilot_update.py"),"--fetch"],
-                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                creationflags=subprocess.CREATE_NO_WINDOW)
+            checking = folder/"checking"
+            error = folder/"error.txt"
+            marker = error if error.exists() else folder/"checked"
+            delay = 900 if marker == error and status(app) != "manual" else INTERVAL
+            for path, seconds in ((checking, 900), (marker, delay)):
+                if path.exists() and 0 <= time.time()-path.stat().st_mtime < seconds:
+                    return
+            checking.touch()
+            return True
     except OSError:
         return
 
@@ -224,4 +267,4 @@ if __name__ == "__main__":
         with exclusive(target/"data/updates"):
             files = {p.relative_to(APP).as_posix():p.read_bytes() for p in APP.rglob("*")
                      if p.is_file() and (p.parent==APP or APP/"extension" in p.parents) and p.name!="configure.py"}
-            apply(target,files,json.loads(files[MANIFEST])["version"])
+            apply(target,files,json.loads(files[MANIFEST])["version"],manual=True)

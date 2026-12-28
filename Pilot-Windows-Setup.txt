@@ -1,14 +1,14 @@
-OfferPath admin integration test build - manual install required
+OfferPath sync dashboard - manual update from 0.5.298 or earlier
 
 Use a test Windows account if possible. If upgrading, back up first and
 choose Update Pilot to keep local data. Avoid Fresh installation on your
 main account. Chrome may ask for permission to access app.offerpath.bid.
-This prerelease requires the matching OfferPath 4.32.1 server or newer.
+Use OfferPath 4.33.1 or newer for shared answers.
 
 For Apply, sign in as an admin at https://app.offerpath.bid/settings#pilot
 in the same Chrome profile. Keep this tab open. In Settings > Bid Pilot,
 confirm Global answers, select an enabled mailbox, add a profile and a
-PDF up to 2 MB. Save, open Pilot and choose Refresh applicants.
+PDF up to 2 MB. Save, open Pilot and expand OfferPath and choose Sync now.
 Start in Single mode. Verify the selected name, mailbox and answers.
 Review verification emails in the matching inbox and enter codes by hand.
 Only a confirmed employer receipt counts as a successful application.
@@ -19,7 +19,7 @@ The backup and restore tools cover local profiles only. Scraping and
 job queues stay local. Automatic update instructions below apply to
 compatible stable releases only.
 
-OfferPath Bid Pilot v0.5.299 | Windows setup and job collection
+OfferPath Bid Pilot v0.5.300 | Windows setup and job collection
 
 For a Windows 10 or 11 x64 account with Google Chrome. No applicant,
 resume, application answers, Python installation or API key required.
@@ -79,7 +79,7 @@ Type chrome://extensions into Chrome's address bar and press Enter.
 Enable Developer mode, choose Load unpacked, click the folder picker's
 address bar, paste the copied path and press Enter. Choose Select Folder.
 If needed, use Copy extension folder again in Setup.
-Verify OfferPath Bid Pilot shows version 0.5.299. Pin it from Chrome's
+Verify OfferPath Bid Pilot shows version 0.5.300. Pin it from Chrome's
 puzzle-piece menu. Close Setup and skip the applicant setup tab.
 If managed Chrome blocks developer extensions, contact your administrator.
 

@@ -5,7 +5,7 @@ import {createRetryScheduler, retryAlarm} from './cafe-retry.mjs';
 import {createCafe} from './cafe-session.mjs';
 import {cafeHosts, isCafe, destination as cafeDestination} from './hiringcafe.mjs';
 import {importReporter} from './queue-import.mjs';
-import {applyWorkspaceUpdate, hostName} from './update.mjs';
+import {applyWorkspaceUpdate, hostName, startDownload} from './update.mjs';
 import {loadClaudeUsage} from './drafting-usage.mjs';
 import * as pilot from './offerpath.mjs';
 import {applyPageAnswer, canReadJobForm, correctAnswer, fillJob, goToAnswer, hasOpenDashboard, history, inspectAnswer, nativeHealthKey, onNativeHealth,
@@ -701,7 +701,9 @@ function checkForUpdate() {
     }).then(result => {
       if (result === 'in-use') {
         // Let other Chrome profiles on this Windows account defer a staged upgrade.
-        return chrome.runtime.sendNativeMessage(hostName, {operation: 'extension-version', busy: true, message_id: crypto.randomUUID()});
+        const id = crypto.randomUUID();
+        return chrome.runtime.sendNativeMessage(hostName, {operation:'extension-version', busy:true, message_id:id})
+          .then(reply=>startDownload(chrome.runtime,reply,id));
       }
     }).catch(error => console.warn('OfferPath Bid could not check for an update:', error.message))
       .finally(() => { checking = undefined; });
@@ -763,8 +765,8 @@ async function runWake() {
       }
     })]);
   }
-  await checkForUpdate();
 }
+
 
 async function ensureAlarm() {
   if (!await chrome.alarms.get(updateAlarm)) {
@@ -783,6 +785,7 @@ async function reconcileRefreshAlarm() {
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === retryAlarm) retries.tick().catch(cafeFailure);
   if (alarm.name === updateAlarm) {
+    checkForUpdate();
     retries.ensure().catch(cafeFailure);
     reconcileRefreshAlarm().catch(console.error);
     wake().catch(console.error);
@@ -791,6 +794,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === scrapeRefreshAlarm) refreshCollector(alarm).catch(console.error);
 });
 function initialize() {
+  checkForUpdate();
   chrome.sidePanel.setOptions({path: 'preview.html', enabled: true}).then(wake).catch(console.error);
 }
 chrome.runtime.onStartup.addListener(initialize);
@@ -932,6 +936,7 @@ async function handle(message) {
   }
   await requireApply(message.windowId);
   if (message.action === 'ollama-test') return queueRequest('ollama-test', {server: message.server});
+  if (message.action === 'pilot-dashboard') return pilot.dashboard(queueRequest,message.refresh === true);
   if (message.action === 'applicants') {
     return pilot.sync(queueRequest);
   }

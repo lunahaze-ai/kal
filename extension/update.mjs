@@ -21,6 +21,13 @@ export function isNewerVersion(candidate, installed) {
   return changed >= 0 && latest[changed] > current[changed];
 }
 
+export function startDownload(runtime,reply,id) {
+  if (reply?.ok && reply.message_id === id && reply.fetch === true) {
+    runtime.sendNativeMessage(hostName,{operation:'update-fetch',message_id:crypto.randomUUID()})
+      .catch(()=>console.warn('Pilot will retry the update download.'));
+  }
+}
+
 export async function applyWorkspaceUpdate(runtime, isBusy = async () => false) {
   const paths = new Set(['preview.html', 'scrape.html', 'applicants.html'].map(name => runtime.getURL(name)));
   const panelOpen = async () => (await runtime.getContexts({})).some(context =>
@@ -37,6 +44,7 @@ export async function applyWorkspaceUpdate(runtime, isBusy = async () => false) 
   } finally {
     clearTimeout(timeout);
   }
+  startDownload(runtime,reply,id);
   if (!reply?.ok || reply.message_id !== id || !isNewerVersion(reply.version, runtime.getManifest().version)) {
     return 'unchanged';
   }

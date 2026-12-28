@@ -469,3 +469,78 @@ dialog label > :is(select, textarea) { display: block; max-width: 100%; }
 #queue-sync:has(#sync-retry:not([hidden])) { color: var(--amber); }
 #view-queue:has(#import-status[data-state="busy"]:not([hidden]), #queue-sync:not([hidden])) #queue-results .empty { display: none; }
 #tab-queue[aria-selected="true"] #queue-busy { display: none; }
+
+#pilot-sync {margin:10px var(--inset) 0;background:var(--surface);border:1px solid var(--line);border-radius:10px;max-height:42vh;overflow:auto;flex:none}
+#pilot-sync summary {display:flex;align-items:center;gap:7px;cursor:pointer;padding:9px 11px;font-weight:600}
+#pilot-sync summary::before {content:"";width:7px;height:7px;background:currentColor;border-radius:50%;flex:none}
+#pilot-sync summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);margin:-3px 2px 0}
+#pilot-sync[open] summary::after {transform:rotate(225deg);margin-top:3px}
+#pilot-sync[data-state=ok] summary::before,#pilot-sync[data-state=ok] #sync-summary {color:var(--green)}
+#pilot-sync[data-state=attention] summary::before,#pilot-sync[data-state=attention] #sync-summary {color:var(--amber)}
+#sync-summary,#sync-version {font-size:var(--text-meta);font-weight:500}
+#sync-version {margin-left:auto;opacity:.8}
+.sync-body {padding:0 11px 10px}
+.sync-body dl {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;border-block:1px solid var(--line);margin:0;padding:10px 0;font-size:12px}
+.sync-body dt {opacity:.78}
+.sync-body dd {margin:0;text-align:right;overflow-wrap:anywhere}
+.sync-tools {display:flex;justify-content:space-between;align-items:center;padding-top:9px;gap:6px}
+.sync-tools a {color:#9bbaff}
+#sync-guide {font-size:12px;color:var(--amber);margin:8px 0 0}
+
+/* Keep selection and mode visible while the application scrolls. */
+.pilot-top,.settings-top{display:flex;align-items:center;gap:9px}
+.pilot-top{padding:10px var(--inset) 0;color:var(--white)}
+.pilot-top strong{font-size:16px;letter-spacing:-.035em}
+.pilot-top #sync-version{margin:0;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.pilot-top #settings{margin-left:auto;width:32px;height:32px}
+#pilot-sync{margin-top:8px;background:var(--control)}
+#pilot-sync summary{color:var(--white);font-weight:550}
+#sync-summary{margin-left:auto;padding:2px 7px;border-radius:6px;background:var(--surface);font-variant-numeric:tabular-nums}
+#pilot-sync[data-state=ok] #sync-summary{background:color-mix(in srgb,var(--green) 10%,transparent)}
+#pilot-sync[data-state=attention] #sync-summary{background:var(--amber-bg)}
+.context{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding-block:12px 7px}
+.context-label{color:var(--muted);font-size:12px;font-weight:500}
+.context .applicant{min-height:36px;border-radius:9px}
+.context .segments{padding:3px;gap:2px;border-radius:9px;background:var(--control);border:1px solid var(--line)}
+.context .segments button{min-height:28px;border:0;background:transparent;color:var(--muted);padding-inline:8px}
+.context .segments button[aria-pressed=true]{background:var(--nav-selected);color:var(--blue);box-shadow:0 0 0 1px var(--selected-border)}
+.context .segments #auto[aria-pressed=true]{color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--control));box-shadow:0 0 0 1px #477261}
+.workspace .tabs button{flex:1;min-height:40px;font-size:13px}
+.workspace .run-summary{padding-block:6px 3px}
+.workspace #speed-apply{min-height:38px;border-radius:9px}
+.workspace .empty-job{margin:12px var(--inset);padding:20px 12px;border-radius:12px;background:var(--surface);text-align:center}
+.empty-job .job-meta{justify-content:center;margin:5px auto 12px;max-width:245px}
+.empty-job button{color:var(--blue);padding:6px 14px}
+.workspace .composer{gap:10px;padding-block:14px}
+.workspace #links{padding:11px;border-radius:9px;line-height:1.55}
+.workspace #clear-waiting{color:var(--muted);background:transparent;border-color:transparent}
+.workspace #clear-waiting:hover:not(:disabled){color:var(--red);border-color:currentColor}
+#profile-issues{max-height:14vh;overflow:auto;overflow-wrap:anywhere}
+#settings-dialog{width:min(410px,calc(100% - 18px));padding:0;border-radius:16px;overflow:auto;overscroll-behavior:contain}
+#settings-dialog form{display:grid;gap:14px;padding:0 14px;grid-template-columns:minmax(0,1fr)}
+#settings-dialog .settings-top,#settings-dialog .dialog-actions{position:sticky;z-index:2;background:var(--panel);padding:12px 0;justify-content:space-between}
+#settings-dialog .settings-top{top:0;border-bottom:1px solid var(--line)}
+#settings-dialog .dialog-actions{bottom:0;border-top:1px solid var(--line);margin:0}
+#settings-dialog h2{font-size:17px;letter-spacing:-.025em}
+#dismiss-settings{width:30px;height:30px;font-size:20px;color:var(--muted)}
+#settings-dialog :is(.pilot-tools,.draft-preferences,.usage-drawer){border-radius:11px;padding:12px;background:var(--surface);border:1px solid var(--line);min-width:0}
+#settings-dialog h3,#settings-dialog summary{margin:0;color:var(--white);font-size:13px;font-weight:600}
+.pilot-tools,.draft-preferences{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.pilot-tools :is(a,button){display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:32px;background:transparent;border:none;padding:0;color:var(--text);text-decoration:none;font:inherit}
+.pilot-tools button::after{content:"›";color:var(--muted);font-size:18px}
+.pilot-tools :is(button,a):hover{color:var(--blue)}
+.pilot-tools #switch-to-scrape{color:var(--blue);border-top:1px solid var(--line);padding-top:8px}
+.draft-preferences :is(input:not([type=checkbox]),select){min-height:36px;margin-top:5px}
+#settings-dialog .drafting-usage{margin-top:10px;border-bottom:0}
+#settings-dialog small{color:var(--muted);line-height:1.5}
+#settings-dialog :is(label, .usage-result){min-width:0;overflow-wrap:anywhere}
+@media(max-width:360px){
+ .context .segments button{padding-inline:6px;font-size:12px}
+ .context .segments button [data-icon]{display:none}
+ .workspace .composer .actions{flex-wrap:wrap}
+}
+@media(max-height:480px){.pilot-top{padding-top:4px}.context{padding-block:6px}.context-label{display:none}.workspace{overflow:auto}.workspace main{flex:none}}
+
+.current:has(.empty-job) .current-actions{justify-content:center;border:0;margin-top:0;padding-top:0}
+.current:has(.empty-job) #next{min-height:34px;padding-inline:16px}
+.empty-job .job-meta{margin-bottom:0}

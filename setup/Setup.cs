@@ -163,7 +163,7 @@ class Setup : Form {
                 } finally {fresh.Enabled=action.Enabled=ControlBox=true;}
             };
             action.EnabledChanged+=delegate {fresh.Enabled=action.Enabled; if(ready) fresh.Visible=false;};
-            body.Text="Windows account: "+Environment.UserDomainName+"\\"+Environment.UserName+"\n\nUpdate Pilot keeps your data. Fresh installation starts empty and saves the current folder as a backup. Close Chrome before continuing.";
+            body.Text="Windows account: "+Environment.UserDomainName+"\\"+Environment.UserName+"\n\nUpdate Pilot keeps your data and adds access to app.offerpath.bid. Fresh installation starts empty with a backup. Close Chrome first.";
             action.Text="Update Pilot";
         } else action.Text="Install Pilot";
         action.Click+=async delegate {
@@ -183,7 +183,7 @@ class Setup : Form {
                 ready=true;
                 if(upgrading) {
                     title.Text="Pilot is ready";
-                    body.Text="Reopen Chrome. Pilot checks for stable updates every six hours while idle. Your existing profiles and queues remain in place.";
+                    body.Text="Reopen Chrome and reload Pilot in chrome://extensions. Approve access to app.offerpath.bid. Your local data is preserved. Future compatible updates install when idle.";
                     action.Text="Done";
                 } else {title.Text="Connect Chrome";action.Text="Copy extension folder again";copy();}
             } catch(Exception e){MessageBox.Show(e.Message,Text);action.Text=ready?"Copy extension folder":"Try again";}

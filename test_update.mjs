@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {applyWorkspaceUpdate, hostName, isNewerVersion} from './extension/update.mjs';
+import {applyWorkspaceUpdate, hostName, isNewerVersion, startDownload} from './extension/update.mjs';
 
 test('compares Chrome release numbers without rolling back or accepting malformed versions', () => {
   assert.equal(isNewerVersion('0.10.0', '0.9.9'), true);
@@ -65,4 +65,16 @@ test('keeps the applicant editor open during a backup', async () => {
   const {runtime, calls} = fakeRuntime({contexts: [[{documentUrl:'chrome-extension://example/applicants.html#global'}]]});
   assert.equal(await applyWorkspaceUpdate(runtime), 'in-use');
   assert.deepEqual(calls, []);
+});
+
+test('only a matching native check can schedule a separate download', () => {
+  const calls = [];
+  const runtime = {sendNativeMessage:async (host,message)=>calls.push([host,message.operation])};
+  const reply = {ok:true,fetch:true,message_id:'tick'};
+  startDownload(runtime,reply,'other');
+  startDownload(runtime,{...reply,ok:false},'tick');
+  startDownload(runtime,{...reply,fetch:false},'tick');
+  assert.deepEqual(calls,[]);
+  startDownload(runtime,reply,'tick');
+  assert.deepEqual(calls,[[hostName,'update-fetch']]);
 });

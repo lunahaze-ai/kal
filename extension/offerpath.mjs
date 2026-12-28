@@ -3,7 +3,7 @@ const signIn = 'Open app.offerpath.bid in this profile and sign in as an admin.'
 
 async function request(path, body, expected) {
   const tab = (await chrome.tabs.query({url: origin+'/*'})).find(t => !t.discarded);
-  if (!tab) throw Error(signIn);
+  if (!tab) throw Object.assign(Error(signIn),{state:'closed'});
   const [frame] = await chrome.scripting.executeScript({
     target: {tabId: tab.id},
     args: [path, body ?? null, expected ?? null],
@@ -12,17 +12,20 @@ async function request(path, body, expected) {
       const options = {credentials:'same-origin', cache:'no-store', redirect:'error'};
       options.signal = AbortSignal.timeout(15000);
       const session = await fetch('/api/auth/session', options);
-      if (!session.ok) return null;
+      if (!session.ok) return {state:session.status===401?'signed-out':'offline'};
       const {role, workspace_id, user_id, must_change_password} = await session.json();
       const scope = JSON.stringify([workspace_id,user_id]);
-      if (role !== 'admin' || !workspace_id || !user_id || must_change_password || expected && expected !== scope) return null;
+      if (!role) return {state:'signed-out'};
+      if (role !== 'admin' || !workspace_id || !user_id || must_change_password) return {state:'denied'};
+      if (expected && expected !== scope) return {state:'changed'};
       const headers = {'X-OfferPath-Workspace':workspace_id,'Content-Type':'application/json'};
       const response = await fetch('/api/pilot/'+path, {...options, headers,
         ...(body ? {method:'POST',body:JSON.stringify(body)} : {})});
-      return response.ok ? {scope, workspace_id, data:await response.json()} : null;
+      if (!response.ok) return {state:response.status===401?'signed-out':response.status===403?'denied':'server'};
+      return {scope, workspace_id, data:await response.json()};
     },
   }).catch(() => []);
-  if (!frame?.result) throw Error(signIn);
+  if (!frame?.result || frame.result.state) throw Object.assign(Error(signIn),{state:frame?.result?.state || 'offline'});
   return frame.result;
 }
 
@@ -31,8 +34,8 @@ async function hash(parts, length) {
   return Array.from(new Uint8Array(bytes), x=>x.toString(16).padStart(2,'0')).join('').slice(0,length);
 }
 
-export async function directory() {
-  const {data,scope,workspace_id} = await request('directory');
+export async function directory(response) {
+  const {data,scope,workspace_id} = response ?? await request('directory');
   return Promise.all(data.accounts.filter(a=>a.revision).map(async a=>{
     const key = await hash([workspace_id,a.id,a.email,a.generation],16);
     const revision = await hash(['profile-v2',a.revision,data.defaults.version],20);
@@ -40,9 +43,9 @@ export async function directory() {
   }));
 }
 
-export async function sync(native) {
+export async function sync(native, entries) {
   const applicants = [];
-  for (const a of await directory()) {
+  for (const a of entries ?? await directory()) {
     const binding = 'pilot:'+a.alias;
     const display = a.fields.name+' · '+a.email;
     try {
@@ -59,10 +62,42 @@ export async function sync(native) {
       applicants.push({...result.applicant,display});
     } catch (error) {
       await chrome.storage.session.remove(binding);
+      if (error.state) throw error;
       applicants.push({name:a.alias,display,readiness:'needs_setup',setup_issues:[error.message]});
     }
   }
   return applicants;
+}
+
+// Store only a timestamp per admin/workspace. Readiness always comes from live revisions.
+export async function dashboard(native, refresh = false) {
+  try {
+    const response = await request('directory');
+    const entries = await directory(response);
+    const key = 'pilotLastSync:'+await hash([response.scope],32);
+    const applicants = refresh ? await sync(native,entries) : undefined;
+    const bindings = await chrome.storage.session.get(entries.map(a=>'pilot:'+a.alias));
+    let synced = 0;
+    for (const a of entries) {
+      const binding = bindings['pilot:'+a.alias];
+      if (binding?.[0] !== a.scope || binding?.[1] !== a.stamp) continue;
+      const current = await native('pilot-current',{key:a.key,revision:a.stamp,name:a.fields.name}).catch(()=>null);
+      if (current?.current) synced++;
+    }
+    if (refresh) {
+      const latest = await request('directory',null,response.scope);
+      if (JSON.stringify(latest.data)!==JSON.stringify(response.data)) return {state:'changed'};
+    }
+    const total = entries.length;
+    const saved = Boolean(response.data.defaults.version?.replace(/^shared-only-/, ''));
+    const complete = total>0 && synced===total;
+    if (refresh && complete) await chrome.storage.local.set({[key]:Date.now()});
+    return {state:'connected',synced,total,applicants,
+      globals:!saved?'Not configured':!total?'No applicants':complete?'Synced':'Pending',
+      last:(await chrome.storage.local.get(key))[key] || null};
+  } catch (error) {
+    return {state:error.state || 'offline'};
+  }
 }
 
 export async function authorize(job, native) {
