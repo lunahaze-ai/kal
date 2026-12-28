@@ -5445,6 +5445,9 @@ def serve(stdin, stdout, activity=None):
                 except (OSError, sqlite3.Error):
                     result = {"ok": False, "error": "Could not access the local scraper inbox or handoff storage."}
             elif message.get("operation") == "extension-version":
+                if message.get("idle") is True or message.get("busy") is True:
+                    import pilot_update
+                    pilot_update.idle(busy=message.get("busy") is True)
                 manifest = json.loads(read_text(HERE / "extension" / "manifest.json"))
                 result = {"version": manifest["version"]}
             elif operation == "drafting-usage":

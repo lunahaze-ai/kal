@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
                     raise ValueError(p)
                 z.write(p,prefix+rel.as_posix())
         for name in ("answer_memory applicant_sources application_decisions cafe_store classification dashboard draft_rules "
-                     "host onboarding pilot_store platform_client question_topics retrieval screening trace_view applicant_editor").split():
+                     "host onboarding pilot_store platform_client question_topics retrieval screening trace_view applicant_editor pilot_update").split():
             z.write(here/(name+".py"),app+name+".py")
         for name in ("dashboard.css","dashboard.js","requirements.txt"):
             z.write(here/name,app+name)

@@ -147,7 +147,11 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
   // An upgraded profile must use Native Messaging even before onInstalled runs.
   await scrapeStorage.set({offerPathRemoteCompanion: {enabled: true, origin: 'https://old.invalid', token: 'fixture'}});
   const chrome = {
-    runtime: {id: 'fixture', getURL: name => origin + name, getContexts: async () => [{documentUrl: origin + 'preview.html'}], onMessage,
+    runtime: {sendNativeMessage: async (_,message) => {
+      assert.equal(message.operation,'extension-version');
+      assert.equal(message.busy,true);
+      return {ok:true};
+    },id: 'fixture', getURL: name => origin + name, getContexts: async () => [{documentUrl: origin + 'preview.html'}], onMessage,
       onStartup: event(), onInstalled: event(), connectNative: name => {
         assert.equal(name, 'com.offerpath.pilot');
         return port;

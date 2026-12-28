@@ -22,8 +22,8 @@ profiles and create separate files.
 2. Restore on this laptop or another laptop you own
 
 For a new installation, complete steps 1 and 2 in Pilot-Windows-Setup.txt.
-The installer does not upgrade an existing installation. Backups created
-with v0.5.294 are compatible with v0.5.295. Keep the original profiles
+For an older installer-based copy, follow the one-time update instructions
+in that guide. Backups from v0.5.294 still work. Keep the original profiles
 until you have verified your restored copies.
 
 Open Extension options and choose Restore Applicants. Select your .pilot

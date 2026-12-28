@@ -1,0 +1,73 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import pilot_update as u
+
+
+class Updates(unittest.TestCase):
+    def setUp(self):
+        self.root=Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ,LOCALAPPDATA=str(self.root)))
+        self.app=self.root/"OfferPathPilot"/u.PREFIX
+        self.folder=self.app/"data/updates"
+        self.folder.mkdir(parents=True)
+        self.old={"version":"0.5.295","key":"example"}
+        self.files={name:b"# example" for name in ("host.py","pilot_update.py","extension/background.js",
+            "extension/update.mjs","extension/preview.html","extension/scrape.html","extension/applicants.html","requirements.txt")}
+        self.files[u.MANIFEST]=json.dumps(dict(self.old,version="0.5.296")).encode()
+        for key,value in self.files.items():
+            u.write(self.app/key,value)
+        u.write(self.app/u.MANIFEST,json.dumps(self.old).encode())
+        u.write(self.app/"host-build/AutoBidHost.exe",b"test")
+        self.files["host.py"]=b"# replacement"
+        self.release=dict(tag_name="v0.5.296",draft=False,prerelease=False,assets=[dict(
+            name=u.ASSET,size=4,digest="sha256:"+u.sha256(b"data").hexdigest(),
+            browser_download_url="https://github.com/lunahaze-ai/kal/releases/download/v0.5.296/"+u.ASSET)])
+
+    def test_stable_only(self):
+        self.assertIsNone(u.candidate(self.release,"0.5.296"))
+        self.assertIsNone(u.candidate(self.release,"0.5.300"))
+        self.assertIsNone(u.candidate(dict(self.release,prerelease=True),"0.5.295"))
+        with self.assertRaises(ValueError):
+            u.verify(b"fake",u.candidate(self.release,"0.5.295"))
+        self.release["assets"][0]["browser_download_url"]="https://example.org/other"
+        with self.assertRaises(ValueError):
+            u.candidate(self.release,"0.5.295")
+
+    def test_stage_wait_for_idle_and_preserve_data(self):
+        with patch.object(u,"download",side_effect=[json.dumps(self.release),b"data"]):
+            u.fetch(self.app,self.folder)
+        sentinel=self.app/"data/queue.db"
+        sentinel.write_bytes(b"jobs")
+        os.utime(self.folder/"ready.json",(1000,1000))
+        u.idle(self.app,busy=True)
+        with patch.object(u,"payload",return_value=self.files) as read:
+            u.idle(self.app)
+            read.assert_not_called()
+            os.utime(self.folder/"last-busy",(1000,1000))
+            u.idle(self.app)
+            read.assert_called_once()
+        self.assertEqual((self.app/u.MANIFEST).read_bytes(),self.files[u.MANIFEST])
+        self.assertEqual(sentinel.read_bytes(),b"jobs")
+
+    def test_rollback_and_identity(self):
+        with self.assertRaises(ValueError):
+            u.apply(self.app,{**self.files,u.MANIFEST:b'{"version":"0.5.296","key":"other"}'},"0.5.296")
+        write=u.write
+        def fail(path,data):
+            if path.name=="manifest.json": raise PermissionError()
+            write(path,data)
+        with patch.object(u,"write",fail), self.assertRaises(PermissionError):
+            u.apply(self.app,self.files,"0.5.296")
+        self.assertEqual((self.app/"host.py").read_bytes(),b"# example")
+
+    def test_throttle_and_ignore_checkout(self):
+        with patch.object(u.subprocess,"Popen") as start:
+            u.idle(self.root)
+            start.assert_not_called()
+            u.idle(self.app)
+            u.idle(self.app)
+            start.assert_called_once()

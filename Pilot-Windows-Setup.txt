@@ -1,10 +1,25 @@
-OfferPath Bid Pilot v0.5.295 | Windows setup and job collection
+OfferPath Bid Pilot v0.5.296 | Windows setup and job collection
 
-For a fresh Windows 10 or 11 x64 account with Google Chrome. No applicant,
+For a Windows 10 or 11 x64 account with Google Chrome. No applicant,
 resume, application answers, Python installation or API key required.
-This unsigned installer does not upgrade an existing installation. If Pilot
-is already installed, use a separate Windows account for this fresh setup.
-Follow your organization's security rules. Do not disable system protections.
+This installer is unsigned. Follow your organization's security rules.
+Do not disable system protections.
+
+Already installed Pilot from the Windows installer?
+
+Back up your applicants first. Close Chrome, run OfferPathPilotSetup.exe
+once and choose Update Pilot. Reopen Chrome and check the version at
+chrome://extensions. If necessary click Reload on the Pilot card.
+You can skip steps 1 and 2 if the extension is already loaded.
+
+Starting with v0.5.296, installed copies check the latest stable release
+on GitHub every six hours while Chrome is running and Pilot is idle.
+Close Pilot panels and applicant settings after use. Allow a few idle
+minutes for a downloaded update to take effect. Pilot verifies the
+installer checksum before updating application files. Profiles, queues,
+answers and PDFs stay on this laptop. Changes to runtime dependencies
+or Chrome permissions require separate installation instructions.
+Development checkouts are excluded from automatic downloads.
 
 To restore a personal backup on your own laptop, complete steps 1 and 2,
 then follow Pilot-Applicant-Backup-Restore.txt. Steps 3 and 4 are optional.
@@ -21,7 +36,7 @@ Type chrome://extensions into Chrome's address bar and press Enter.
 Enable Developer mode, choose Load unpacked, click the folder picker's
 address bar, paste the copied path and press Enter. Choose Select Folder.
 If needed, use Copy extension folder again in Setup.
-Verify OfferPath Bid Pilot shows version 0.5.295. Pin it from Chrome's
+Verify OfferPath Bid Pilot shows version 0.5.296. Pin it from Chrome's
 puzzle-piece menu. Close Setup and skip the applicant setup tab.
 If managed Chrome blocks developer extensions, contact your administrator.
 

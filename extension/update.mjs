@@ -22,7 +22,7 @@ export function isNewerVersion(candidate, installed) {
 }
 
 export async function applyWorkspaceUpdate(runtime, isBusy = async () => false) {
-  const paths = new Set(['preview.html', 'scrape.html'].map(name => runtime.getURL(name)));
+  const paths = new Set(['preview.html', 'scrape.html', 'applicants.html'].map(name => runtime.getURL(name)));
   const panelOpen = async () => (await runtime.getContexts({})).some(context =>
     paths.has(context.documentUrl?.split(/[?#]/, 1)[0]));
   if (await panelOpen() || await isBusy()) return 'in-use';
@@ -31,7 +31,7 @@ export async function applyWorkspaceUpdate(runtime, isBusy = async () => false) 
   let reply;
   try {
     reply = await Promise.race([
-      runtime.sendNativeMessage(hostName, {operation: 'extension-version', message_id: id}),
+      runtime.sendNativeMessage(hostName, {operation: 'extension-version', idle: true, message_id: id}),
       new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('The workspace version check timed out.')), 8000); }),
     ]);
   } finally {

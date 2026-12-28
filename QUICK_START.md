@@ -2,6 +2,12 @@
 
 **For a new operator** • Windows 10 or 11 x64, Google Chrome and a separate Windows account for each independent operator.
 
+## Updating an existing Windows installation
+
+See the [one-time upgrade guide](Pilot-One-Time-Upgrade.txt). For versions before v0.5.296, back up your profiles, close Chrome, run the new installer once and select **Update Pilot**. Open Chrome again. The extension keeps its folder and identity.
+
+Installed copies check for stable releases on GitHub every six hours when Chrome is running and Pilot is idle. Close Pilot panels and applicant settings after use. Allow a few idle minutes for activation. Only compatible application files are updated. Runtime, permissions and development checkouts require separate handling. See [Windows setup](Pilot-Windows-Setup.txt).
+
 ## Install once
 
 1. Open **OfferPathPilotSetup.exe** from a trusted source. Select **Install Pilot**. The installer includes Python and the companion. It registers the companion for the current Windows account.

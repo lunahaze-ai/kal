@@ -5,7 +5,7 @@ import {createRetryScheduler, retryAlarm} from './cafe-retry.mjs';
 import {createCafe} from './cafe-session.mjs';
 import {cafeHosts, isCafe, destination as cafeDestination} from './hiringcafe.mjs';
 import {importReporter} from './queue-import.mjs';
-import {applyWorkspaceUpdate} from './update.mjs';
+import {applyWorkspaceUpdate, hostName} from './update.mjs';
 import {loadClaudeUsage} from './drafting-usage.mjs';
 import {applyPageAnswer, canReadJobForm, correctAnswer, fillJob, goToAnswer, hasOpenDashboard, history, inspectAnswer, nativeHealthKey, onNativeHealth,
   openDashboard, openJob, prepareJob, readPageEdits, releaseDashboardTab, send, showPageEditActions, submitJob, verifyJob,
@@ -681,7 +681,12 @@ async function companionBusy() {
 function checkForUpdate() {
   if (!checking) {
     checking = companionBusy().then(busy => {
-      if (!busy) return applyWorkspaceUpdate(chrome.runtime, companionBusy);
+      return busy ? 'in-use' : applyWorkspaceUpdate(chrome.runtime, companionBusy);
+    }).then(result => {
+      if (result === 'in-use') {
+        // Let other Chrome profiles on this Windows account defer a staged upgrade.
+        return chrome.runtime.sendNativeMessage(hostName, {operation: 'extension-version', busy: true, message_id: crypto.randomUUID()});
+      }
     }).catch(error => console.warn('OfferPath Bid could not check for an update:', error.message))
       .finally(() => { checking = undefined; });
   }

@@ -60,3 +60,9 @@ test('does not reload if a job starts during the version check', async () => {
   assert.equal(await applyWorkspaceUpdate(runtime, async () => ++checks > 1), 'in-use');
   assert.deepEqual(calls, ['check']);
 });
+
+test('keeps the applicant editor open during a backup', async () => {
+  const {runtime, calls} = fakeRuntime({contexts: [[{documentUrl:'chrome-extension://example/applicants.html#global'}]]});
+  assert.equal(await applyWorkspaceUpdate(runtime), 'in-use');
+  assert.deepEqual(calls, []);
+});

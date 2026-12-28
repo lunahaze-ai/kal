@@ -35,7 +35,8 @@ class Setup : Form {
             if(old!=null && !string.Equals((string)old.GetValue(""),manifest,StringComparison.OrdinalIgnoreCase))
                 throw new Exception("This Windows account already uses another Pilot installation. Use its existing setup or a separate Windows account. No files were changed.");
         }
-        if(!Directory.Exists(root)) {
+        bool existing=Directory.Exists(root);
+        if(!existing) {
             Directory.CreateDirectory(root);
             var marker=Path.Combine(root,"setup-incomplete.txt");
             File.WriteAllText(marker,"Setup did not finish.");
@@ -44,6 +45,20 @@ class Setup : Form {
         }
         if(!File.Exists(manifest) || File.Exists(Path.Combine(root,"setup-incomplete.txt")))
             throw new Exception("An incomplete installation exists at "+root+". Rename it before trying again. Your files are preserved.");
+        if(existing) {
+            string stage=Path.Combine(Path.GetTempPath(),"Pilot-"+Guid.NewGuid().ToString("N"));
+            try {
+                extract(stage);
+                var start=new ProcessStartInfo(Path.Combine(stage,"runtime","python.exe"),
+                    "-E -s -B pilot_update.py --upgrade") {WorkingDirectory=app(stage), UseShellExecute=false, CreateNoWindow=true};
+                using(var child=Process.Start(start)) {
+                    child.WaitForExit();
+                    if(child.ExitCode!=0) throw new Exception("Upgrade could not finish. Close Chrome and try again. Your data is preserved.");
+                }
+            } finally {
+                try { if(Directory.Exists(stage)) Directory.Delete(stage,true); } catch(IOException) {}
+            }
+        }
         using(var k=Registry.CurrentUser.CreateSubKey(key)) k.SetValue("",manifest);
     }
     void copy() {
@@ -56,14 +71,24 @@ class Setup : Form {
         FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false;
         Controls.AddRange(new Control[]{title,body,action});
         title.Text="Set up OfferPath Bid Pilot";
-        body.Text="Install the companion, Python and the Chrome extension files for this Windows account. Your applicant files stay on this computer during setup.\n\nChrome will ask you to load the extension once per profile.\n\n"+root;
-        action.Text="Install Pilot";
+        body.Text="Install the companion, Python and the Chrome extension files for this Windows account. Pilot checks GitHub for stable updates when idle.\n\nChrome will ask you to load the extension once per profile.\n\n"+root;
+        bool upgrading=Directory.Exists(root);
+        if(upgrading) {
+            title.Text="Update OfferPath Bid Pilot";
+            body.Text="Close Chrome before updating. Pilot keeps your profiles, queues and answers. After this upgrade, Pilot checks GitHub for stable updates automatically.";
+            action.Text="Update Pilot";
+        } else action.Text="Install Pilot";
         action.Click+=async delegate {
             try {
-                if(ready){copy();return;}
+                if(ready){if(upgrading) Close(); else copy();return;}
                 action.Enabled=false;ControlBox=false;action.Text="Installing and checking components…";
                 await Task.Run((Action)install);
-                ready=true;title.Text="Connect Chrome";action.Text="Copy extension folder again";copy();
+                ready=true;
+                if(upgrading) {
+                    title.Text="Pilot is ready";
+                    body.Text="Reopen Chrome. Pilot checks for stable updates every six hours while idle. Your existing profiles and queues remain in place.";
+                    action.Text="Done";
+                } else {title.Text="Connect Chrome";action.Text="Copy extension folder again";copy();}
             } catch(Exception e){MessageBox.Show(e.Message,Text);action.Text=ready?"Copy extension folder":"Try again";}
             finally{action.Enabled=true;ControlBox=true;}
         };

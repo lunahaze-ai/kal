@@ -1,0 +1,227 @@
+"""Stable GitHub updates for the per-user Windows installer. Never modify a checkout."""
+from contextlib import contextmanager
+from hashlib import sha256
+from pathlib import Path
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import urlsplit
+from urllib.request import build_opener, HTTPRedirectHandler, Request
+from zipfile import ZipFile
+
+APP = Path(__file__).resolve().parent
+PREFIX = "OfferPath-bid/auto_bid/"
+MANIFEST = "extension/manifest.json"
+API = "https://api.github.com/repositories/1509224909/releases/latest"
+ASSET = "OfferPathPilotSetup.exe"
+MAX_BYTES = 128 * 1024 * 1024
+INTERVAL = 6 * 3600
+
+
+def installed(app):
+    root = os.environ.get("LOCALAPPDATA")
+    return bool(root and app == Path(root)/"OfferPathPilot"/PREFIX and
+                (app/"host-build/AutoBidHost.exe").is_file() and not (app/".git").exists())
+
+
+def version(value):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", value):
+        raise ValueError("Invalid release version")
+    parts = tuple(map(int, value.split(".")))
+    if max(parts) > 65535:
+        raise ValueError("Invalid version component")
+    return parts
+
+
+def candidate(release, current):
+    tag = release["tag_name"]
+    if release["draft"] or release["prerelease"] or not tag.startswith("v"):
+        return None
+    if version(tag[1:]) <= version(current):
+        return None
+    asset, = [a for a in release["assets"] if a["name"] == ASSET]
+    url = f"https://github.com/lunahaze-ai/kal/releases/download/{tag}/{ASSET}"
+    if (asset["browser_download_url"] != url or not 0 < asset["size"] <= MAX_BYTES
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", asset["digest"])):
+        raise ValueError("Unexpected release asset")
+    return dict(version=tag[1:], url=url, size=asset["size"], digest=asset["digest"])
+
+
+class GitHubRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlsplit(newurl)
+        if parsed.scheme != "https" or parsed.netloc not in {
+                "github.com", "api.github.com", "release-assets.githubusercontent.com",
+                "objects.githubusercontent.com"}:
+            raise ValueError("Unexpected release redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download(url, limit):
+    req = Request(url, headers={"User-Agent":"OfferPath-Pilot-Updater"})
+    with build_opener(GitHubRedirect()).open(req, timeout=30) as response:
+        content = response.read(limit+1)
+        if len(content) > limit:
+            raise ValueError("Oversized download")
+        return content
+
+
+def verify(content, meta):
+    if len(content) != meta["size"] or "sha256:"+sha256(content).hexdigest() != meta["digest"]:
+        raise ValueError("Installer checksum mismatch")
+
+
+def payload(content):
+    # Read the embedded program files without launching the downloaded installer.
+    end = content.rindex(b"PK\x05\x06")+22
+    files = {}
+    total = 0
+    with ZipFile(io.BytesIO(content[:end])) as archive:
+        for item in archive.infolist():
+            if not item.filename.startswith(PREFIX):
+                continue
+            name = item.filename[len(PREFIX):]
+            if name in {"host-build/AutoBidHost.exe", "configure.py"}:
+                continue
+            if (not re.fullmatch(r"(?:[a-z_]+\.py|dashboard\.(?:css|js)|requirements\.txt|extension/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+)",name)
+                    or any(os.path.isreserved(p) for p in name.split("/")) or name in files):
+                raise ValueError("Unexpected program path")
+            total += item.file_size
+            if total > 32*1024*1024:
+                raise ValueError("Oversized program")
+            files[name] = archive.read(item)
+    return files
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        stream.write(data)
+    try:
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def apply(app, files, expected):
+    old = json.loads((app/MANIFEST).read_bytes())
+    new = json.loads(files[MANIFEST])
+    if version(expected) <= version(old["version"]):
+        return False
+    if new["version"] != expected or not old.get("key") or any(
+        old.get(k) != new.get(k) for k in ("key","permissions","optional_permissions",
+        "host_permissions","optional_host_permissions","manifest_version","minimum_chrome_version")):
+        raise ValueError("Extension identity or permissions changed")
+    if files["requirements.txt"] != (app/"requirements.txt").read_bytes():
+        raise ValueError("Runtime upgrade required")
+    for required in ["host.py","pilot_update.py","extension/background.js","extension/update.mjs",
+                     "extension/preview.html","extension/scrape.html","extension/applicants.html"]:
+        if not files.get(required):
+            raise ValueError("Incomplete program")
+    changes = {}
+    for name in sorted(files, key=lambda path:path == MANIFEST):
+        path = app/name
+        if path.resolve() != path or path.is_symlink():
+            raise ValueError("Redirected program path")
+        if name.endswith(".py"):
+            compile(files[name], name, "exec")
+        previous = path.read_bytes() if path.exists() else None
+        if previous != files[name]:
+            changes[path] = (previous, files[name])
+    # Publish the extension version last. Preserve all operator data and launcher files.
+    done = []
+    try:
+        for path, (_, data) in changes.items():
+            write(path,data)
+            done.append(path)
+    except Exception:
+        for path in reversed(done):
+            previous = changes[path][0]
+            if previous is None:
+                path.unlink(missing_ok=True)
+            else:
+                write(path,previous)
+        raise
+    return True
+
+
+@contextmanager
+def exclusive(folder):
+    import msvcrt
+    folder.mkdir(parents=True,exist_ok=True)
+    with (folder/"update.lock").open("a+b") as f:
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        yield
+
+
+def fetch(app, folder):
+    current = json.loads((app/MANIFEST).read_bytes())["version"]
+    meta = candidate(json.loads(download(API, 2*1024*1024)), current)
+    if meta:
+        content = download(meta["url"],meta["size"])
+        verify(content,meta)
+        write(folder/"package.bin",content)
+        write(folder/"ready.json",json.dumps(meta).encode())
+
+
+def idle(app=APP, *, busy=False):
+    if not installed(app):
+        return
+    folder = app/"data/updates"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        active = folder/"last-busy"
+        if busy:
+            active.touch()
+            return
+        with exclusive(folder):
+            ready = folder/"ready.json"
+            if ready.exists() and any(p.exists() and 0 <= time.time()-p.stat().st_mtime < 150
+                                      for p in (ready, active)):
+                return
+            if ready.exists():
+                try:
+                    meta = json.loads(ready.read_bytes())
+                    content = (folder/"package.bin").read_bytes()
+                    verify(content,meta)
+                    apply(app,payload(content),meta["version"])
+                    (folder/"error.txt").unlink(missing_ok=True)
+                except Exception as exc:
+                    write(folder/"error.txt",str(exc).encode())
+                finally:
+                    ready.unlink(missing_ok=True)
+                    (folder/"package.bin").unlink(missing_ok=True)
+                return
+            checked = folder/"checked"
+            if checked.exists() and 0 <= time.time()-checked.stat().st_mtime < INTERVAL:
+                return
+            checked.touch()
+            subprocess.Popen([sys.executable,"-E","-s","-B",str(app/"pilot_update.py"),"--fetch"],
+                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                creationflags=subprocess.CREATE_NO_WINDOW)
+    except OSError:
+        return
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--fetch"] and installed(APP):
+        folder = APP/"data/updates"
+        with exclusive(folder):
+            try:
+                fetch(APP,folder)
+            except Exception as exc:
+                write(folder/"error.txt",type(exc).__name__.encode())
+    elif sys.argv[1:] == ["--upgrade"]:
+        target = Path(os.environ["LOCALAPPDATA"])/"OfferPathPilot"/PREFIX
+        if not installed(target):
+            raise ValueError("Unknown installation")
+        with exclusive(target/"data/updates"):
+            files = {p.relative_to(APP).as_posix():p.read_bytes() for p in APP.rglob("*")
+                     if p.is_file() and (p.parent==APP or APP/"extension" in p.parents) and p.name!="configure.py"}
+            apply(target,files,json.loads(files[MANIFEST])["version"])
