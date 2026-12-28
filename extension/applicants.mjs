@@ -162,7 +162,7 @@ form.onsubmit=e=>{
 };
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 window.addEventListener('focus',async()=>{
- if(!shared||busy||form.hidden)return;
+ if(!shared||busy||form.hidden||transfer.open)return;
  try{
   const latest=await call('global-load');
   if(latest.version!==shared.version){
@@ -172,3 +172,109 @@ window.addEventListener('focus',async()=>{
  }catch(e){el('message').textContent=e.message;}
 });
 openEditor('',location.hash==='#global');
+
+import {pack,unpack,collectProfiles,importRequest} from './transfer.mjs';
+const transfer=el('transfer'), picker=el('transfer-file'), password=el('transfer-password');
+const submitTransfer=el('transfer-submit'), selection=el('transfer-list');
+let mode, incoming, working=false;
+const report=text=>{el('transfer-status').textContent=text;};
+function choosePeople(names,existing=new Set()){
+ selection.replaceChildren();
+ names.forEach((name,i)=>{
+  const row=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.value=i;box.disabled=existing.has(name.toLowerCase());
+  box.checked=!box.disabled&&(mode==='review'||current.name===name||names.length===1);
+  row.append(box,document.createTextNode(name+(box.disabled?' · Already here':'')));
+  selection.append(row);
+ });
+}
+function beginTransfer(action){
+ if(busy||working)return;
+ if(dirty){el('message').textContent='Save your changes before transferring applicants.';return;}
+ mode=action;
+ const exporting=action==='export';
+ el('transfer-form').reset();
+ selection.replaceChildren();
+ report('');
+ el('password-label').hidden=password.disabled=false;
+ el('repeat-label').hidden=el('transfer-repeat').disabled=!exporting;
+ el('transfer-title').textContent=exporting?'Export applicants':'Import applicants';
+ el('transfer-info').textContent=exporting?
+  'Select profiles to include with their PDFs, contact details, links, Global Answers and individual answers. Use a unique password of at least 12 characters. Share it separately. Pilot cannot recover it.':
+  'Open a transfer file from a trusted source. You can review the names before saving.';
+ submitTransfer.textContent=exporting?'Download encrypted file':'Review file';
+ submitTransfer.hidden=false;
+ el('transfer-cancel').textContent='Cancel';
+ if(exporting){
+  const names=[...el('list').children].map(b=>b.dataset.name);
+  choosePeople(names);
+  if(!names.length||!shared?.version){
+   report('Confirm Global Answers and save at least one applicant before exporting.');
+   submitTransfer.hidden=true;
+  }
+ }
+ transfer.showModal();
+}
+el('export-profiles').onclick=()=>beginTransfer('export');
+el('import-profiles').onclick=()=>{picker.value='';picker.click();};
+picker.onchange=()=>{if(picker.files.length)beginTransfer('import');};
+el('transfer-cancel').onclick=()=>transfer.close();
+transfer.oncancel=e=>{if(working)e.preventDefault();};
+transfer.onclose=()=>{
+ incoming=null;picker.value='';selection.replaceChildren();el('transfer-form').reset();
+};
+el('transfer-form').onsubmit=async e=>{
+ e.preventDefault();
+ if(working)return;
+ working=true;submitTransfer.disabled=el('transfer-cancel').disabled=true;selection.inert=true;
+ try{
+  const indices=[...selection.querySelectorAll('input:checked')].map(b=>Number(b.value));
+  if(mode!=='import'&&!indices.length)throw Error('Select at least one new applicant.');
+  if(mode==='export'){
+   if(password.value!==el('transfer-repeat').value)throw Error('Passwords do not match.');
+   const names=indices.map(i=>el('list').children[i].dataset.name);
+   const data=await collectProfiles(call,names,shared,report);
+   report('Encrypting…');
+   const url=URL.createObjectURL(await pack(data,password.value));
+   const a=document.createElement('a');a.href=url;a.download='Pilot-applicants-'+new Date().toISOString().slice(0,10)+'.pilot';
+   a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   transfer.close();el('message').textContent='Download started for '+names.length+' profile(s). Keep the file and password separate.';
+  }else if(mode==='import'){
+   report('Opening transfer…');
+   incoming=await unpack(picker.files[0],password.value);
+   await refresh();
+   password.value='';el('password-label').hidden=password.disabled=true;
+   mode='review';
+   const existing=new Set([...el('list').children].map(b=>b.dataset.name.toLowerCase()));
+   choosePeople(incoming.people.map(p=>p.fields.name),existing);
+   el('transfer-info').textContent=shared.version?
+    'Existing applicants and Global Answers stay unchanged. Different answers become individual overrides. Review each profile before using Auto.':
+    'Import will also confirm the shared answers below for this workspace. Review them before continuing.';
+   report(shared.version?'':Object.entries(keys).map(([k,label])=>label+' — '+(incoming.values[k]||'Manual')).concat(Object.entries(incoming.extra).map(row=>row.join(' — '))).join('\n'));
+   submitTransfer.textContent=shared.version?'Import selected':'Confirm answers and import';
+   if(!selection.querySelector('input:checked')){submitTransfer.hidden=true;report('All applicants already exist on this laptop.');}
+  }else{
+   if(!shared.version){
+    await call('global-save',{globalVersion:'',values:incoming.values,extra:Object.entries(incoming.extra)});
+    await refresh();
+   }
+   const results=[];
+   let first;
+   for(const i of indices){
+    const person=incoming.people[i], name=person.fields.name;
+    report('Importing '+name+'…');
+    try{
+     const saved=await call('profile-save',importRequest(person,incoming,shared));
+     first??=saved.fields;
+     results.push(name+(saved.applicant.readiness==='ready'?' · Imported':' · Needs setup'));
+    }catch(error){results.push(name+' · '+error.message);}
+   }
+   submitTransfer.hidden=true;el('transfer-cancel').textContent='Done';
+   selection.replaceChildren();el('transfer-title').textContent='Import results';
+   el('transfer-info').textContent='Check the résumé and confirmed answers in Single mode before using Auto.';
+   report(results.join('\n'));
+   await refresh();display(first||{});
+  }
+ }catch(error){report(error.message);}
+ finally{working=false;submitTransfer.disabled=el('transfer-cancel').disabled=false;selection.inert=false;}
+};

@@ -34,3 +34,15 @@ Open the extension and select **Apply**. Select the applicant and **Single** mod
 Profiles, PDFs and queue history are stored under `%LOCALAPPDATA%\OfferPathPilot`. Chrome profiles on this Windows account share those files. Protect the folder and its backups. Never distribute a populated installation folder. Share the original installer and these instructions.
 
 If the panel reports a disconnected companion, rerun Setup on the same account and reload the extension. Setup refuses to replace a different registered Pilot installation. For a separate operator, use a fresh Windows account.
+
+## Transfer applicants between laptops (v0.5.294)
+
+Use Pilot v0.5.294 on both laptops. The installer is for a fresh Windows account and does not upgrade a previous installation. On an unpacked development copy, reload the updated extension and reopen Extension options.
+
+1. In Chrome, open Extensions → Manage extensions → OfferPath Bid Pilot → Details → Extension options.
+2. Save any pending edits. Choose **Export applicants**, check the names, and enter a unique password of at least 12 characters twice. Choose **Download encrypted file**.
+3. Move the downloaded .pilot file privately. Give the recipient the password separately. There is no password recovery.
+4. On the receiving laptop open the same page, choose **Import applicants**, select the file, enter the password and choose **Review file**. Select the people to add. On a fresh workspace review and confirm the shared answers. Existing profiles are skipped. If shared answers are already configured, different incoming values become individual overrides.
+5. Review import results, contact details, professional links and the approved PDF. Verify one form in Single mode before using Auto.
+
+Transfers contain the applicant editor fields, approved PDFs, shared answers and individual overrides, including custom answers. They exclude free-form notes outside the editor, learned answer history, job lists, queues, application history and account credentials. Transfer files are limited to 96 MiB. Split large groups into smaller batches.

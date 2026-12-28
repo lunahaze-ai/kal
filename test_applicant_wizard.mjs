@@ -51,10 +51,13 @@ try{
   if(!payload.fields.same||payload.fields.sponsor!=='Yes'||!payload.pdf||payload.extra[0][1]!=='Two weeks')throw Error('Missing values');
   el('edit').click();await waitFor(()=>!busy&&!form.hidden);
   if(!el('name').readOnly||el('sponsor').value!=='Yes'||el('extra').children.length!==1)throw Error('edit failed');
+  el('export-profiles').click();
+  if(!el('transfer').open||!el('transfer-list').querySelector('input:checked'))throw Error('export selection');
+  el('transfer-cancel').click();
   document.body.textContent='WIZARD_OK';
 }catch(error){document.body.textContent='FAIL '+error.message;}
 `;
-writeFileSync(page,html.replace(/<script.*<\/script>/,'').replace('</body>',()=>'<script type="module">'+fixture+script.replace(/^import .*$/m,'')+test+'</script></body>'));
+writeFileSync(page,html.replace(/<script.*<\/script>/,'').replace('</body>',()=>'<script type="module">'+fixture+readFileSync('extension/transfer.mjs','utf8').replaceAll('export ','')+script.replace(/^import .*$/gm,'')+test+'</script></body>'));
 const chrome=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const result=spawnSync(chrome,['--headless','--no-first-run','--disable-background-networking',
  '--user-data-dir='+join(dir,'profile'),'--virtual-time-budget=4000','--dump-dom',pathToFileURL(page).href],{encoding:'utf8',timeout:20000});

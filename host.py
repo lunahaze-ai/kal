@@ -5362,6 +5362,8 @@ def serve(stdin, stdout, activity=None):
                 result={**{k:shared[k] for k in ("values","extra","version")},"conflicts":conflicts}
             elif operation == "profile-extract":
                 result = {"fields": applicant_editor.pdf_info(message, contact_values)[2]}
+            elif operation == "profile-export":
+                result = applicant_editor.export_chunk(WORKSPACE, message)
             elif operation == "profile-load":
                 result = {"fields": applicant_editor.load(WORKSPACE, message["applicant"])[0]}
             elif operation == "profile-save":
@@ -5508,7 +5510,7 @@ def serve(stdin, stdout, activity=None):
         except QueueRevisionError as error:
             reply = {"message_id": request_id, "ok": False, "code": "queue_revision", "error": str(error)}
         except (ValueError, sqlite3.Error) as error:
-            error_text = str(error) if operation in {"global-save","global-load","queue-load", "queue-patch", "profile-extract", "profile-save", "profile-load"} and isinstance(error, ValueError) else (
+            error_text = str(error) if operation in {"global-save","global-load","queue-load", "queue-patch", "profile-extract", "profile-save", "profile-load", "profile-export"} and isinstance(error, ValueError) else (
                 "Could not access the companion database. Try again shortly." if isinstance(error, sqlite3.Error)
                 else "The companion could not process this request.")
             reply = {"message_id": request_id, "ok": False, "error": error_text}

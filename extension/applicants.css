@@ -48,3 +48,12 @@ details[open] summary{margin-bottom:16px}
 .pair{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-bottom:12px}
 #message:not(:empty){padding:14px;background:#fff2de;color:#773908;border-radius:10px;margin-bottom:16px}
 @media(max-width:760px){main,.grid{display:block}main{margin:0;padding:16px}article{padding:20px}ol{flex-wrap:wrap}}
+
+#transfer{border:1px solid #dae2ef;border-radius:18px;padding:28px;width:min(480px,90vw);color:#182841;max-height:90vh}
+#transfer::backdrop{background:#13213966}
+#transfer-list{max-height:32vh;overflow:auto;margin-bottom:12px}
+#transfer-list label{display:flex;align-items:center;gap:10px;padding:10px;background:#f3f7fc;margin:4px 0;border-radius:8px;overflow-wrap:anywhere}
+#transfer-list input{width:auto}
+#transfer-status{white-space:pre-line;overflow-wrap:anywhere}
+#transfer [hidden]{display:none}
+#transfer footer{display:flex;justify-content:flex-end;gap:10px}

@@ -366,3 +366,22 @@ def commit(workspace,message,contacts,states,email_pattern):
             else:
                 replace(path,original)
         raise
+
+def export_chunk(workspace, message):
+    """Read the linked PDF only, with a consistent profile revision across chunks."""
+    name = message["applicant"]
+    offset = message.get("offset", 0)
+    block = 384 * 1024  # divisible by three so Base64 segments concatenate
+    if name not in applicant_sources.discover(workspace):
+        raise ValueError("Choose an existing applicant.")
+    links = applicant_sources.resolve(name, workspace)
+    if not 0 < links["resume_bytes"] <= LIMIT or type(offset) is not int or not 0 <= offset < links["resume_bytes"] or offset % block:
+        raise ValueError("Check the approved PDF size and restart export.")
+    data, _, _ = load(workspace, name)
+    raw = Path(links["resume"]).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if (data["version"] != message.get("version") or data["globalVersion"] != message.get("globalVersion")
+            or len(raw) != links["resume_bytes"] or (offset and digest != message.get("digest"))):
+        raise ValueError("Applicant or shared answers changed. Restart the export.")
+    return dict(chunk=base64.b64encode(raw[offset:offset+block]).decode(), digest=digest,
+                nextOffset=min(len(raw), offset+block), size=len(raw))

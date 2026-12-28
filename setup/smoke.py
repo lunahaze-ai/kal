@@ -58,6 +58,11 @@ def verify(home):
         assert saved['applicant']['readiness']=='ready',saved
         call('profile-save',False,fields=fields,**upload)
         assert call('profile-load',applicant=fields['name'])['fields']==saved['fields']
+        export_args=dict(applicant=fields['name'],version=saved['fields']['version'],globalVersion=cfg['version'])
+        part=call('profile-export',**export_args)
+        assert part['chunk']==upload['pdf'] and part['nextOffset']==part['size']
+        call('profile-export',False,**dict(export_args,version='stale'))
+        call('profile-export',False,offset=-1,**export_args)
         def check(sponsor,extra):
             q=request(field('f1','Home Address'),field('f2','Languages spoken'),
                       field('f3','Will you require visa sponsorship?', 'radio',['Yes','No']),

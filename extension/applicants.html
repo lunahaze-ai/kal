@@ -8,6 +8,10 @@
 <header><div><img src="icons/offerpath-256.png" width="32" height="32" alt="">OfferPath <span>Bid Pilot</span><small id="health">Connecting…</small></div></header>
 <main>
 <aside><p><strong>Only collecting job links?</strong> Close this tab, open Pilot in Chrome and choose Scrape → Local inbox. No applicant setup required.</p><button id="global">Global Answers</button><h2>Applicants</h2><button id="new">＋ Add applicant</button><nav id="list"></nav>
+<h2>Transfer applicants</h2>
+<button id="export-profiles">Export applicants</button>
+<button id="import-profiles">Import applicants</button>
+<input id="transfer-file" type="file" accept=".pilot" hidden>
 <p>Shared across Chrome profiles connected to this companion.</p></aside>
 <article>
 <div id="message" role="status" aria-live="polite"></div>
@@ -44,4 +48,13 @@
 <p>Choose Apply in Pilot. Start with Single mode to check a form before allowing automatic submissions.</p>
 <button id="edit">Review saved answers</button></section>
 </article>
-</main></body></html>
+</main>
+<dialog id="transfer" aria-labelledby="transfer-title">
+<form id="transfer-form" autocomplete="off">
+<h2 id="transfer-title"></h2><p id="transfer-info"></p>
+<div id="transfer-list"></div>
+<label id="password-label">Transfer password<input id="transfer-password" type="password" autocomplete="new-password" minlength="12" required></label>
+<label id="repeat-label">Repeat password<input id="transfer-repeat" type="password" autocomplete="new-password"></label>
+<p id="transfer-status" role="status"></p>
+<footer><button id="transfer-cancel" type="button">Cancel</button><button id="transfer-submit" class="primary"></button></footer>
+</form></dialog></body></html>
