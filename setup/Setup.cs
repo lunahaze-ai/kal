@@ -21,6 +21,9 @@ class Setup : Form {
         using (var zip = new ZipArchive(stream,ZipArchiveMode.Read)) {
             zip.ExtractToDirectory(home);
         }
+        configure(home);
+    }
+    static void configure(string home) {
         var start = new ProcessStartInfo(Path.Combine(home,"runtime","python.exe"),
             "-E -s -B configure.py") {WorkingDirectory=app(home),UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
         using(var p=Process.Start(start)) {
@@ -69,6 +72,52 @@ class Setup : Form {
             File.WriteAllText(Path.Combine(root,"previous-companion-path.txt"),previous);
         using(var k=Registry.CurrentUser.CreateSubKey(key)) k.SetValue("",manifest);
     }
+    static void requireIdle() {
+        int session=Process.GetCurrentProcess().SessionId;
+        foreach(var name in new[]{"chrome","AutoBidHost"}) {
+            foreach(var process in Process.GetProcessesByName(name)) using(process) {
+                if(process.SessionId==session)
+                    throw new Exception("Exit Chrome completely on this Windows account, then try Fresh installation again.");
+            }
+        }
+    }
+
+    static string startFresh(string previous) {
+        requireIdle();
+        if(!Directory.Exists(root) || (File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)
+            throw new Exception("Cannot safely move this Pilot folder. No files were changed.");
+        string stage=root+"-Staging-"+Guid.NewGuid().ToString("N");
+        string backup=root+"-Backup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,6);
+        string manifest=Path.Combine(app(root),"host-build","manifest.json");
+        try {
+            extract(stage);
+            if(previous!=null) File.WriteAllText(Path.Combine(stage,"previous-companion-path.txt"),previous);
+            requireIdle();
+            if(registration()!=previous) throw new Exception("Pilot registration changed. Reopen Setup.");
+            Directory.Move(root,backup);
+        } catch {
+            try { if(Directory.Exists(stage)) Directory.Delete(stage,true); } catch(IOException) {}
+            throw;
+        }
+        bool placed=false;
+        try {
+            Directory.Move(stage,root);
+            placed=true;
+            configure(root); // The launcher must reference its permanent location.
+            if(registration()!=previous) throw new Exception("Pilot registration changed. Reopen Setup.");
+            using(var k=Registry.CurrentUser.CreateSubKey(key)) k.SetValue("",manifest);
+        } catch(Exception failure) {
+            try {
+                if(placed) Directory.Move(root,stage);
+                Directory.Move(backup,root);
+            } catch(Exception) {
+                throw new Exception("Setup stopped. Your previous installation is preserved at:\n"+backup);
+            }
+            throw new Exception("Your previous Pilot folder was restored.\n"+failure.Message);
+        }
+        return backup;
+    }
+
     void copy() {
         Clipboard.SetText(Path.Combine(app(root),"extension"));
         body.Text="The extension folder path is on your clipboard.\n\n1. In Chrome, open chrome://extensions and enable Developer mode.\n2. Click Load unpacked. Paste the path into the folder box and select it.\n3. Open OfferPath Bid Pilot and choose Scrape for links only.\n\nRepeat in each Chrome profile. No extension ID is needed.";
@@ -82,8 +131,39 @@ class Setup : Form {
         body.Text="Install the companion, Python and the Chrome extension files for this Windows account. Pilot checks GitHub for stable updates when idle.\n\nChrome will ask you to load the extension once per profile.\n\n"+root;
         bool upgrading=Directory.Exists(root);
         if(upgrading) {
+            ClientSize=new Size(570,370);
             title.Text="Update OfferPath Bid Pilot";
-            body.Text="Close Chrome before updating. Pilot keeps your profiles, queues and answers. After this upgrade, Pilot checks GitHub for stable updates automatically.";
+            var fresh=new Button {Left=28,Top=300,Width=510,Height=44,Text="Fresh installation…",FlatStyle=FlatStyle.Flat};
+            Controls.Add(fresh);
+            fresh.Click+=async delegate {
+                string previous=registration();
+                string account=Environment.UserDomainName+"\\"+Environment.UserName;
+                var choice=MessageBox.Show(this,
+                    "Start with empty Pilot data for "+account+"?\n\n"+
+                    "All Chrome profiles on this Windows account will use the new workspace. Other Windows accounts are unaffected.\n\n"+
+                    "Your old installation, applicants, answers and queues will be moved to a private backup folder. Chrome preferences may remain.\n\n"+
+                    "Close Chrome before continuing. Start fresh?",
+                    "Confirm fresh installation",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+                if(choice!=DialogResult.Yes) return;
+                fresh.Enabled=action.Enabled=ControlBox=false;
+                fresh.Text="Preparing fresh installation…";
+                try {
+                    string backup=await Task.Run(()=>startFresh(previous));
+                    ready=true;
+                    fresh.Visible=false;
+                    title.Text="Fresh installation complete";
+                    body.Text="Reopen Chrome and reload Pilot at chrome://extensions. If needed, choose Load unpacked and paste the extension folder path.\n\nYour previous installation is saved at:\n"+backup;
+                    action.Text="Done";
+                    var copyPath=new Button {Left=28,Top=300,Width=510,Height=44,Text="Copy extension folder path"};
+                    copyPath.Click+=delegate {try { Clipboard.SetText(Path.Combine(app(root),"extension"));copyPath.Text="Folder path copied"; } catch(Exception e){MessageBox.Show(e.Message,Text);} };
+                    Controls.Add(copyPath);
+                } catch(Exception e) {
+                    MessageBox.Show(this,e.Message,Text);
+                    fresh.Text="Fresh installation…";
+                } finally {fresh.Enabled=action.Enabled=ControlBox=true;}
+            };
+            action.EnabledChanged+=delegate {fresh.Enabled=action.Enabled; if(ready) fresh.Visible=false;};
+            body.Text="Windows account: "+Environment.UserDomainName+"\\"+Environment.UserName+"\n\nUpdate Pilot keeps your data. Fresh installation starts empty and saves the current folder as a backup. Close Chrome before continuing.";
             action.Text="Update Pilot";
         } else action.Text="Install Pilot";
         action.Click+=async delegate {

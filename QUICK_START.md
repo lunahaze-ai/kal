@@ -10,7 +10,7 @@ Installed copies check for stable releases on GitHub every six hours when Chrome
 
 ## Fresh setup on another Windows account
 
-Sign in to that Windows account and close Chrome. If **Fresh Pilot setup** appears after you select **Install Pilot**, verify the account name. Choose **Yes** to start empty and switch all Chrome profiles on that Windows account to the new companion. Previous files stay in place. If you see **Update Pilot**, an installation already exists and its data will be preserved.
+Sign in to that Windows account and close Chrome. If **Fresh Pilot setup** appears after you select **Install Pilot**, verify the account name. Choose **Yes** to start empty and switch all Chrome profiles on that Windows account to the new companion. Previous files stay in place. If you see **Update Pilot**, choose **Fresh installation** to start empty. Close Chrome first and confirm the Windows account. Setup moves the previous folder to a dated backup in %LOCALAPPDATA%. Keep it private. Chrome preferences may remain. **Update Pilot** keeps your active data.
 
 ## Install once
 
