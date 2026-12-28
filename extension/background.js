@@ -7,6 +7,7 @@ import {cafeHosts, isCafe, destination as cafeDestination} from './hiringcafe.mj
 import {importReporter} from './queue-import.mjs';
 import {applyWorkspaceUpdate, hostName} from './update.mjs';
 import {loadClaudeUsage} from './drafting-usage.mjs';
+import * as pilot from './offerpath.mjs';
 import {applyPageAnswer, canReadJobForm, correctAnswer, fillJob, goToAnswer, hasOpenDashboard, history, inspectAnswer, nativeHealthKey, onNativeHealth,
   openDashboard, openJob, prepareJob, readPageEdits, releaseDashboardTab, send, showPageEditActions, submitJob, verifyJob,
   watchManualSubmission} from './browser.mjs';
@@ -28,7 +29,10 @@ const submissionKey = windowId => `offerPathSubmitPermission:${windowId}`;
 async function submissionPermission(windowId, applicant) {
   const key = submissionKey(windowId);
   const permission = (await chrome.storage.session.get(key))[key];
-  return permission?.applicant === applicant ? permission : null;
+  if (!permission || permission.applicant !== applicant || !permission.scope) return null;
+  const binding = 'pilot:'+applicant;
+  const sync = (await chrome.storage.session.get(binding))[binding];
+  return sync?.[0] === permission.scope && sync?.[1] === permission.stamp ? permission : null;
 }
 const roleKey = 'offerPathBrowserRole';
 const collectorKey = 'offerPathCollector';
@@ -172,15 +176,18 @@ const queueStorage = createQueueStorage({
 });
 const queue = createJobQueue({
   ...queueStorage,
-  open: openJob, prepare: prepareJob, fill: fillJob, inspectAnswer, correctAnswer, readPageEdits, showPageEditActions, applyPageAnswer,
+  open: async job => { await pilot.authorize(job,queueRequest); return openJob(job); },
+  prepare: async (job,...rest) => { await pilot.authorize(job,queueRequest); return prepareJob(job,...rest); },
+  fill: async (preview,job,...rest) => { await pilot.authorize(job,queueRequest); return fillJob(preview,job,...rest); }, inspectAnswer, correctAnswer, readPageEdits, showPageEditActions, applyPageAnswer,
   history: async (job, action, extra) => {
     if (job.platform?.attemptId && ['Resolve', 'Reconcile', 'RecordReceipt'].includes(action)) {
       const evidence = action === 'RecordReceipt' || extra?.outcome === 'submitted' ? 'browser_confirmation' : 'ambiguous_dispatch';
       return history(job, action, {...extra, platform: {...platformIdentity(job), browser: await browserId(), evidence}});
     }
     return history(job, action, extra);
-  }, submit: submitJob,
+  }, submit: async (job,...rest) => { await pilot.authorize(job,queueRequest); return submitJob(job,...rest); },
   checkScope: async job => {
+    await pilot.authorize(job,queueRequest);
     if (job.platform && (await platformStatus(job.applicant)).scope !== job.platform.scope) {
       throw new Error('Use this applicant’s admitted parent queue item before opening the application.');
     }
@@ -192,7 +199,11 @@ const queue = createJobQueue({
   elsewhere: async job => (await queueRequest('queue-elsewhere', {applicant: job.applicant, canonical: job.canonical})).active,
   cancel: id => queueRequest('cancel-request', {request_id: id}),
   claim: async job => (await queueRequest('shared-claim', {applicant: job.applicant, canonical: job.canonical, url: job.url})).claimed,
-  verify: verifyJob, formAvailable: canReadJobForm, watchManual: watchManualSubmission,
+  verify: async (job,...rest) => {
+    const result = await verifyJob(job,...rest);
+    await pilot.receipt(job,result).catch(() => console.warn('Check verification manually.'));
+    return result;
+  }, formAvailable: canReadJobForm, watchManual: watchManualSubmission,
   canAutoSubmit: async job => Boolean(job.runId) && !roleChanges.has(job.windowId) && await role(job.windowId) === 'apply'
     && (await submissionPermission(job.windowId, job.applicant))?.id === job.runId,
   onPreparationProgress: progress => {
@@ -595,7 +606,8 @@ async function handleScrape(message) {
     }
     else if (command === 'start') {
       if ((await collectorState(windowId)).running) throw new Error('Stop JobRight collection first.');
-      if (applicant !== localInbox && !(await queueRequest('applicants')).applicants.some(p => p.name === applicant))
+      if (applicant !== localInbox && !(await queueRequest('applicants')).applicants.some(p => p.name === applicant)
+          && !(await pilot.directory()).some(p => p.alias === applicant))
         throw new Error('Select an existing applicant.');
       await cafe.start(windowId, applicant);
     } else if (command === 'stop') await cafe.stop(windowId, id);
@@ -639,7 +651,11 @@ async function handleScrape(message) {
     return startCollector(windowId, limit, message.applicant);
   }
   if (message.action === 'scrape-stop') return stopCollector(windowId);
-  if (message.action === 'scrape-applicants') return (await queueRequest('applicants')).applicants;
+  if (message.action === 'scrape-applicants') {
+    const local = (await queueRequest('applicants')).applicants;
+    const managed = await pilot.sync(queueRequest).catch(() => []);
+    return [...local,...managed];
+  }
   if (message.action === 'scrape-clear') {
     const binding = message.applicant && await platformStatus(message.applicant);
     if (!message.applicant || binding?.state === 'unavailable') throw new Error(binding?.error || 'Choose an applicant.');
@@ -917,11 +933,10 @@ async function handle(message) {
   await requireApply(message.windowId);
   if (message.action === 'ollama-test') return queueRequest('ollama-test', {server: message.server});
   if (message.action === 'applicants') {
-    const reply = await send({operation: 'applicants'});
-    if (!reply.ok) throw new Error(reply.error);
-    return reply.applicants;
+    return pilot.sync(queueRequest);
   }
   if (message.action === 'open-dashboard') {
+    await pilot.directory();
     const {windowId, id} = message;
     if (id == null) return openDashboard(windowId);
     if (!Number.isInteger(windowId)) throw new Error('The application is not bound to a browser window.');
@@ -941,13 +956,17 @@ async function handle(message) {
     return true;
   }
   const {action, windowId, id, applicant} = message;
+  const directory = await pilot.directory();
+  const allowed = new Set(directory.map(a => a.alias));
+  if (applicant && !allowed.has(applicant)) throw Error('Select an OfferPath applicant.');
+  if (id && !(await queue.list(windowId)).some(j => j.id === id && allowed.has(j.applicant))) throw Error('Application unavailable.');
   if (!Number.isInteger(windowId)) throw new Error('OfferPath Bid could not identify the browser window.');
   if (action === 'list') {
     await queue.claimUnboundJobs(windowId, new Set((await normalWindows()).map(window => window.id)));
     if (message.syncWaiting === true && typeof applicant === 'string' && applicant.trim()) {
       await syncSharedQueue(windowId, applicant);
     }
-    return queue.list(windowId);
+    return (await queue.list(windowId)).filter(j => allowed.has(j.applicant));
   }
   if (action === 'sync-scraped-jobs' && typeof applicant === 'string' && applicant.trim()) {
     const windows = await normalWindows();
@@ -976,7 +995,12 @@ async function handle(message) {
       const key = submissionKey(windowId);
       if (message.authorized === true) {
         if (typeof applicant !== 'string' || !applicant.trim()) throw new Error('Choose the applicant before enabling Auto.');
-        permission = {applicant, id: crypto.randomUUID(),
+        const profile = directory.find(a => a.alias === applicant);
+        const binding = 'pilot:'+applicant;
+        const sync = (await chrome.storage.session.get(binding))[binding];
+        if (!profile || sync?.[0] !== profile.scope || sync?.[1] !== profile.stamp)
+          throw Error('Refresh the applicant in OfferPath before enabling Auto.');
+        permission = {applicant, scope:profile.scope, stamp:profile.stamp, id: crypto.randomUUID(),
           parallel: autoCapacity(message.parallel)};
         await requireApply(windowId);
         await chrome.storage.session.set({[key]: permission});
@@ -996,7 +1020,10 @@ async function handle(message) {
       if (permissionWrites.get(windowId) === task) permissionWrites.delete(windowId);
     }
   }
-  if (action === 'clear') return queue.clear(windowId, message.ids);
+  if (action === 'clear') {
+    const rows = await queue.list(windowId);
+    return queue.clear(windowId, rows.filter(j => allowed.has(j.applicant) && message.ids?.includes(j.id)).map(j => j.id));
+  }
   if (action === 'clear-applicant-queue') {
     ++clearRevision;
     try {

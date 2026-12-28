@@ -192,7 +192,7 @@ export function send(message, onProgress, onAnswer) {
   const id = crypto.randomUUID();
   const request = {...message, message_id: id, ...(onProgress && {report_progress: true}),
     ...(onAnswer && {report_answers: true})};
-  const limit = ['profile-extract','profile-save'].includes(message.operation) ? 15 : 2;
+  const limit = ['profile-extract','profile-save','pilot-sync'].includes(message.operation) ? 15 : 2;
   if (new TextEncoder().encode(JSON.stringify(request)).byteLength > limit * 1024 * 1024) {
     return Promise.reject(new Error(`The companion ${message.operation} request exceeds its ${limit} MiB size limit.`));
   }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OfferPath Bid Pilot",
-  "version": "0.5.298",
+  "version": "0.5.299",
   "options_page": "applicants.html",
   "description": "Collect and classify JobRight and HiringCafe links, then prepare and manage supported applications.",
   "minimum_chrome_version": "116",
@@ -24,7 +24,7 @@
   "side_panel": {"default_path": "preview.html"},
   "permissions": ["scripting", "nativeMessaging", "sidePanel", "alarms", "storage", "clipboardWrite", "webNavigation"],
   "optional_host_permissions": ["https://claude.ai/*"],
-  "host_permissions": ["https://hiringcafe.com/*", "https://hiring.cafe/*",
+  "host_permissions": ["https://app.offerpath.bid/*", "https://hiringcafe.com/*", "https://hiring.cafe/*",
     "https://boards-api.greenhouse.io/*", "https://api.ashbyhq.com/*", "https://api.lever.co/*", "https://api.eu.lever.co/*",
     "https://job-boards.greenhouse.io/*", "https://boards.greenhouse.io/*", "https://jobs.ashbyhq.com/*",
     "https://jobs.lever.co/*", "https://jobs.eu.lever.co/*", "http://127.0.0.1/*", "https://*.jobright.ai/*",

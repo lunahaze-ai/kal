@@ -320,6 +320,9 @@ def professional_lines(path, content, markdown):
 
 def snapshot(applicant, workspace=WORKSPACE, synthetic=False):
     workspace = workspace.resolve()
+    remote = None if synthetic else applicant_sources.managed(workspace, applicant)
+    if remote:
+        workspace, applicant = remote
     links = applicant_sources.resolve(applicant, workspace, synthetic)
     setup, profile, resume = (Path(links[key]) for key in ("setup", "profile", "resume"))
     progress = workspace / "Application Queue Progress.md"
@@ -359,6 +362,9 @@ def load_snapshot(applicant, setup, profile, resume, progress, revisions):
     if contacts["legal_name"]:
         contacts.update({key: contacts["legal_name"][key] for key in ("name", "first", "last")
                          if key in contacts["legal_name"]})
+    mailing = re.search(r"^\| Mailing Address \| ([^,|\n]+),\s*([^,|\n]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)\s*\|", profile_text, re.M)
+    if mailing and mailing[3] in US_STATES and applicant_editor.MANAGED in sources[0][1].splitlines():
+        contacts["mailing_address"] = mailing.groups()
     contacts["residence"] = profile_residence(profile, profile_text)
     if contacts["residence"]:
         match = re.search(r"^\|[ \t]*Address[ \t]*\|[ \t]*([^,|\n]+),\s*([^,|\n]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)\s*\|", profile_text, re.M | re.I)
@@ -2876,6 +2882,10 @@ def postal_answer(field, contacts, split=False):
         r"|please (?:include street, city, state, zip|enter (?:your full address including city, state/region, country, and postal/pin code"
         r"|the full name of your state / province|your street address \(i\.e\. 1234 main st\.\)))\.?"
         r"|e\.g\. \d+ [^,]+, [^,]+, [a-z]{2} \d{5}",context)
+    if "mailing" in decisions.normalized(field["question"]) + context and contacts.get("mailing_address"):
+        mailing = contacts["mailing_address"]
+        contacts = {**contacts, "postal_address":mailing, "mailing_matches_home":True,
+                    "residence":(mailing[1], mailing[2], US_STATES[mailing[2]], "Confirmed mailing address")}
     if (not contacts.get("postal_address") or field.get("unsupported")
             or not hint and context not in {"", "home address", "mailing address", "residential address", "current address", "address"}
             or not multiple and (field.get("multiple") or field["type"] not in {"text", "textarea", "number", "select", "radio"})):
@@ -5267,7 +5277,7 @@ def read_message(stream):
     if len(payload) != length:
         raise ValueError("Incomplete native message body.")
     message = json.loads(payload)
-    if length > MAX_MESSAGE and (not isinstance(message, dict) or message.get("operation") not in ("profile-extract","profile-save")):
+    if length > MAX_MESSAGE and (not isinstance(message, dict) or message.get("operation") not in ("profile-extract","profile-save","pilot-sync")):
         raise ValueError("Native message exceeds the pilot size limit.")
     return message
 
@@ -5330,6 +5340,57 @@ def restart_when_code_changes(activity, started, interval=2, quiet=5):
         seen = changed
 
 
+def sync_managed(message, root):
+    # Keep local profiles and queues intact. Publish only a fully validated snapshot.
+    key, revision = message["key"], message["revision"]
+    if not re.fullmatch("[0-9a-f]{16}", key) or not re.fullmatch("[0-9a-f]{20}", revision):
+        raise ValueError("Invalid profile identifier")
+    folder = root / "auto_bid/data/managed" / key
+    target = folder / revision / "pilot"
+    if target.resolve() != target:
+        raise ValueError("Redirected profile")
+    profile = message.get("profile")
+    onboarding.candidate_paths(target, message["name"])
+    if not (target.parent / "complete").is_file():
+        if not profile:
+            return {"missing": True}
+        import tempfile
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder) as temp:
+            stage = Path(temp) / "source" / "pilot"
+            if profile["fields"]["name"] != message["name"]:
+                raise ValueError("Profile changed")
+            values = {k:profile["defaults"]["values"].get(k,"") for k in applicant_editor.SHARED}
+            shared = applicant_editor.save(stage, dict(operation="global-save", globalVersion="", values=values),
+                                           contact_values, US_STATES, EMAIL)
+            fields = {**profile["fields"], **profile["overrides"], "email":profile["email"]}
+            applicant_editor.save(stage, dict(fields=fields, overrides=list(profile["overrides"]),
+                globalVersion=shared["version"], pdf=profile["pdf"], filename=fields["name"]+".pdf"),
+                contact_values, US_STATES, EMAIL)
+            if not fields["same"]:
+                profile_path = stage.parent/"Profile"/(fields["name"]+".md")
+                address = fields.get("home", "")
+                if address:
+                    parsed = re.fullmatch(r"[^,]+, *[^,0-9]+, *([A-Z]{2}) +\d{5}(-\d{4})?", address)
+                    if not parsed or parsed[1] not in US_STATES:
+                        raise ValueError("Check home address.")
+                note = profile_path.read_text(encoding="utf8").replace("| Address |", "| Mailing Address |", 1)
+                if address:
+                    note += "\n| Address | "+applicant_editor.clean(address)+" |\n"
+                profile_path.write_text(note,encoding="utf8")
+            (stage.parent/"complete").touch()
+            try:
+                stage.parent.rename(target.parent)
+            except FileExistsError:
+                if not (target.parent/"complete").exists():
+                    raise
+    alias = message["name"]+" · "+key
+    if not (target.parent/"Profile"/(message["name"]+".md")).is_file():
+        raise ValueError("Profile changed")
+    applicant_editor.replace(folder/"current", revision.encode("ascii"))
+    return {"applicant":onboarding.readiness(alias,root,lambda a:snapshot(a,root))}
+
+
 def serve(stdin, stdout, activity=None):
     activity = activity or Activity()
     lock = Lock()
@@ -5343,6 +5404,9 @@ def serve(stdin, stdout, activity=None):
         request_id = message.get("message_id")
         operation = message.get("operation")
         try:
+            if operation in ("profile-save","profile-load","profile-export") and re.search(
+                    r" · [0-9a-f]{16}$", str(message.get("applicant") or message.get("fields",{}).get("name",""))):
+                raise ValueError("Manage this applicant in OfferPath.")
             if operation in ("global-load","global-save"):
                 shared = (applicant_editor.save(WORKSPACE,message,contact_values,US_STATES,EMAIL)
                           if operation=="global-save" else applicant_editor.globals_read(WORKSPACE))
@@ -5360,6 +5424,15 @@ def serve(stdin, stdout, activity=None):
                             except (ValueError,OSError):
                                 continue
                 result={**{k:shared[k] for k in ("values","extra","version")},"conflicts":conflicts}
+            elif operation == "pilot-current":
+                key = message["key"]
+                if not re.fullmatch("[a-f0-9]{16}", key):
+                    raise ValueError("Invalid profile key")
+                alias = message["name"]+" · "+key
+                target, _ = applicant_sources.managed(WORKSPACE, alias)
+                result = {"current":target.parent.name == message["revision"]}
+            elif operation == "pilot-sync":
+                result = sync_managed(message, WORKSPACE)
             elif operation == "profile-extract":
                 result = {"fields": applicant_editor.pdf_info(message, contact_values)[2]}
             elif operation == "profile-export":
@@ -5371,7 +5444,7 @@ def serve(stdin, stdout, activity=None):
                 result = {"fields": saved, "applicant": onboarding.readiness(saved["name"], WORKSPACE, snapshot)}
             elif message.get("operation") == "applicants":
                 result = {"applicants": [onboarding.readiness(name, WORKSPACE, snapshot)
-                                         for name in applicant_sources.discover(WORKSPACE)]}
+                                         for name in applicant_sources.discover(WORKSPACE) if not applicant_sources.managed(WORKSPACE,name)]}
             elif message.get("operation") == "applicant-readiness":
                 name = message.get("applicant")
                 result = {"applicant": onboarding.readiness(name, WORKSPACE, snapshot)}
@@ -5513,7 +5586,7 @@ def serve(stdin, stdout, activity=None):
         except QueueRevisionError as error:
             reply = {"message_id": request_id, "ok": False, "code": "queue_revision", "error": str(error)}
         except (ValueError, sqlite3.Error) as error:
-            error_text = str(error) if operation in {"global-save","global-load","queue-load", "queue-patch", "profile-extract", "profile-save", "profile-load", "profile-export"} and isinstance(error, ValueError) else (
+            error_text = str(error) if operation in {"pilot-sync","global-save","global-load","queue-load", "queue-patch", "profile-extract", "profile-save", "profile-load", "profile-export"} and isinstance(error, ValueError) else (
                 "Could not access the companion database. Try again shortly." if isinstance(error, sqlite3.Error)
                 else "The companion could not process this request.")
             reply = {"message_id": request_id, "ok": False, "error": error_text}

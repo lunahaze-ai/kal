@@ -11,13 +11,18 @@ function event() {
 function storage() {
   const values = {};
   return {
-    get: async key => ({[key]: structuredClone(values[key])}),
+    get: async key => Object.fromEntries([].concat(key).map(k=>[k,structuredClone(values[k])])),
     set: async updates => Object.assign(values, structuredClone(updates)),
     remove: async keys => { for (const key of [].concat(keys)) delete values[key]; },
   };
 }
 
 test('Scrape keeps running alongside Apply through refreshes, scheduler failures, and Stop', async t => {
+  const people = ['Applicant','Other','Bound'].map((name,id)=>({id,email:name+'@example.org',fields:{name},revision:'1'}));
+  const directory = {scope:'fixture',workspace_id:'fixture',data:{accounts:people,defaults:{version:'1'}}};
+  const {createHash} = await import('node:crypto');
+  const [fixtureApplicant,fixtureOther,fixtureBound] = people.map(a=>a.fields.name+' · '+
+    createHash('sha256').update(JSON.stringify(['fixture',a.id,a.email,a.generation])).digest('hex').slice(0,16));
   const origin = 'chrome-extension://fixture/';
   const jobright = 'https://jobright.ai/jobs/recommend';
   const board = 'https://job-boards.greenhouse.io/example/jobs/123';
@@ -34,7 +39,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
   const captures = [];
   const admissions = [];
   const platformOps = [];
-  let applicants = [{name: 'Applicant'}];
+  let applicants = [{name: fixtureApplicant}];
   let boundApplicant;
   let boundComplexApplicant;
   let platformChanges = [];
@@ -50,6 +55,8 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
       nativeCalls.push(message.operation);
       let result;
       switch (message.operation) {
+        case 'pilot-current': result = {current:true}; break;
+        case 'pilot-sync': result = {applicant:{name:message.name+' · '+message.key}}; break;
         case 'applicants': result = {applicants}; break;
         case 'platform-status':
           if (failPlatformStatus) {
@@ -82,7 +89,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
           break;
         case 'scrape-list': result = {jobs: message.applicant ? inbox : []}; break;
         case 'scrape-classify': {
-          assert.equal(message.applicant, 'Bound');
+          assert.equal(message.applicant, fixtureBound);
           assert.equal(message.scope, 'fixture-scope');
           assert.equal(message.category, 'complex');
           const job = {...inbox[0], category: message.category, reason: message.reason};
@@ -147,6 +154,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
   // An upgraded profile must use Native Messaging even before onInstalled runs.
   await scrapeStorage.set({offerPathRemoteCompanion: {enabled: true, origin: 'https://old.invalid', token: 'fixture'}});
   const chrome = {
+    scripting: {executeScript: async () => [{result:directory}]},
     runtime: {sendNativeMessage: async (_,message) => {
       assert.equal(message.operation,'extension-version');
       assert.equal(message.busy,true);
@@ -174,7 +182,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
     const from = (file, message) => new Promise(resolve =>
       dispatch({windowId: 42, ...message}, {url: origin + file}, resolve));
     const preview = message => from('preview.html', {windowId: 43, ...message});
-    const scrape = message => from('scrape.html', {applicant: 'Applicant', ...message});
+    const scrape = message => from('scrape.html', {applicant: fixtureApplicant, ...message});
     assert.equal((await preview({action: 'list'})).ok, false);
     assert.deepEqual(nativeCalls, []);
     assert.equal((await preview({action: 'scrape-switch-role', windowId: 42, role: 'scrape'})).ok, true);
@@ -217,16 +225,17 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
     assert.equal((await collect(runId)).ok, true);
     assert.equal((await scrape({action: 'scrape-state'})).result.jobs[0].category, 'one-page');
     assert.deepEqual(queue, []);
-    assert.equal((await scrape({action: 'scrape-send', applicant: 'Applicant', jobIds: ['example-123']})).result.accepted, 1);
+    assert.equal((await scrape({action: 'scrape-send', applicant: fixtureApplicant, jobIds: ['example-123']})).result.accepted, 1);
     assert.deepEqual(queue, []);
-    assert.equal((await preview({action: 'sync-scraped-jobs', applicant: 'Applicant'})).ok, true);
+    assert.equal((await preview({action: 'sync-scraped-jobs', applicant: fixtureApplicant})).ok, true);
+    assert.equal((await preview({action:'applicants'})).ok,true);
     const {result: jobs} = await preview({action: 'list'});
     assert.deepEqual(jobs.map(job => [job.title, job.source, job.status]), [['Platform Engineer', 'jobright', 'waiting']]);
     assert.deepEqual(handoffs, []);
-    await preview({action: 'sync-scraped-jobs', applicant: 'Applicant'});
-    assert.ok(sharedByApplicant.get('Applicant').has(board));
+    await preview({action: 'sync-scraped-jobs', applicant: fixtureApplicant});
+    assert.ok(sharedByApplicant.get(fixtureApplicant).has(board));
 
-    const pasted = await preview({action: 'enqueue', mode: 'single', applicant: 'Applicant', links: [
+    const pasted = await preview({action: 'enqueue', mode: 'single', applicant: fixtureApplicant, links: [
       'Example Company\tStaff Engineer\thttps://job-boards.greenhouse.io/example/jobs/321',
       'https://job-boards.greenhouse.io/example/jobs/322',
     ]});
@@ -240,7 +249,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
 
     const manifest = JSON.parse(readFileSync(new URL('./extension/manifest.json', import.meta.url), 'utf8'));
     const tower = 'https://tower-research.com/open-positions/?gh_jid=7583213';
-    const speedApply = {action: 'enqueue', current: true, speed: true, start: true, mode: 'single', applicant: 'Applicant'};
+    const speedApply = {action: 'enqueue', current: true, speed: true, start: true, mode: 'single', applicant: fixtureApplicant};
     chrome.tabs.query = async () => [{id: 11, windowId: 43}];
     assert.match((await preview(speedApply)).error, /cannot read the active tab’s address/);
     chrome.tabs.query = async () => [{id: 11, windowId: 43,
@@ -252,7 +261,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
     };
     const accepted = await preview(speedApply);
     assert.equal(accepted.ok, true, accepted.error);
-    await new Promise(resolve => setImmediate(resolve));
+    for (let i=0;i<100 && !opened?.url;i++) await new Promise(resolve => setTimeout(resolve,5));
     assert.equal(opened?.url, 'https://job-boards.greenhouse.io/embed/job_app?for=towerresearchcapital&token=7583213');
 
     assert.ok(manifest.permissions.includes('webNavigation'));
@@ -265,7 +274,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
       return [{frameId: 0, url: employer}, {frameId: 1, parentFrameId: 0, url: formUrl}];
     }};
     assert.equal((await preview(speedApply)).ok, true);
-    await new Promise(resolve => setImmediate(resolve));
+    for (let i=0;i<100 && opened?.url !== formUrl;i++) await new Promise(resolve => setTimeout(resolve,5));
     assert.equal(opened?.url, formUrl);
     assert.equal(opened.windowId, 43);
     assert.equal((await collect(runId)).ok, true);
@@ -382,24 +391,24 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
     }
     assert.equal((await scrape({action: 'scrape-stop'})).ok, true);
     assert.equal(alarms.has(name), false);
-    boundApplicant = 'Bound';
-    assert.equal((await scrape({action: 'scrape-start', applicant: 'Bound'})).ok, true);
+    boundApplicant = fixtureBound;
+    assert.equal((await scrape({action: 'scrape-start', applicant: fixtureBound})).ok, true);
     let activeRun = sent.at(-1).runId;
     chrome.tabs.onUpdated.emit(10, {status: 'loading'}, refreshedTab);
     chrome.tabs.onUpdated.emit(10, {status: 'complete'}, refreshedTab);
     await new Promise(resolve => setImmediate(resolve));
     assert.notEqual(sent.at(-1).runId, activeRun);
     assert.equal((await collect(sent.at(-1).runId)).ok, true);
-    assert.equal(captures.at(-1).applicant, 'Bound');
+    assert.equal(captures.at(-1).applicant, fixtureBound);
     assert.equal(captures.at(-1).scope, 'fixture-scope');
-    assert.equal((await scrape({action: 'scrape-state', applicant: 'Other'})).result.applicant, 'Bound');
-    assert.equal((await scrape({action: 'scrape-send', applicant: 'Bound', jobIds: ['example-123']})).result.duplicates, 1);
+    assert.equal((await scrape({action: 'scrape-state', applicant: fixtureOther})).result.applicant, fixtureBound);
+    assert.equal((await scrape({action: 'scrape-send', applicant: fixtureBound, jobIds: ['example-123']})).result.duplicates, 1);
 
-    const complexUnbound = await scrape({action: 'scrape-send', applicant: 'Bound', category: 'complex', jobIds: ['example-123']});
+    const complexUnbound = await scrape({action: 'scrape-send', applicant: fixtureBound, category: 'complex', jobIds: ['example-123']});
     assert.equal(complexUnbound.ok, false);
     assert.match(complexUnbound.error, /No queue is paired/);
-    boundComplexApplicant = 'Bound';
-    const complexSend = await scrape({action: 'scrape-send', applicant: 'Bound', category: 'complex', jobIds: ['example-123']});
+    boundComplexApplicant = fixtureBound;
+    const complexSend = await scrape({action: 'scrape-send', applicant: fixtureBound, category: 'complex', jobIds: ['example-123']});
     assert.equal(complexSend.ok, true, complexSend.error);
     assert.equal(complexSend.result.duplicates, 1);
     assert.deepEqual(platformOps.filter(op => op.op === 'platform-retry').at(-1),
@@ -408,43 +417,43 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
 
     const ashby = 'https://jobs.ashbyhq.com/example/abcdef12-aaaa-bbbb-cccc-0123456789ab/application';
     const beforePaste = platformOps.length;
-    const pastedWhilePaired = await preview({action: 'enqueue', mode: 'single', applicant: 'Bound',
+    const pastedWhilePaired = await preview({action: 'enqueue', mode: 'single', applicant: fixtureBound,
       links: [`${ashby}?jr_id=tracking`, `Example\tEngineer\t${board}`]});
     assert.equal(pastedWhilePaired.ok, true, pastedWhilePaired.error);
-    const manualJobs = (await preview({action: 'list'})).result.filter(job => job.applicant === 'Bound');
+    const manualJobs = (await preview({action: 'list'})).result.filter(job => job.applicant === fixtureBound);
     assert.deepEqual(manualJobs.map(job => [job.canonical, job.company, job.title, job.status, job.platform]), [
       [ashby, undefined, undefined, 'waiting', undefined],
       [board, 'Example', 'Engineer', 'waiting', undefined],
     ]);
     assert.deepEqual(admissions, []);
     assert.equal(platformOps.length, beforePaste);
-    assert.deepEqual([...sharedByApplicant.get('Bound').keys()], [ashby, board], 'waiting links publish when saved');
+    assert.deepEqual([...sharedByApplicant.get(fixtureBound).keys()], [ashby, board], 'waiting links publish when saved');
 
     platformChanges = [{queueItemId: 'sheet-only', revision: 1, status: 'queued',
       applyUrl: 'https://job-boards.greenhouse.io/example/jobs/999', role: 'Sheet job', company: 'Example'}];
-    assert.equal((await preview({action: 'sync-scraped-jobs', applicant: 'Bound'})).ok, true);
-    assert.deepEqual((await preview({action: 'list'})).result.filter(job => job.applicant === 'Bound').map(job => job.canonical),
+    assert.equal((await preview({action: 'sync-scraped-jobs', applicant: fixtureBound})).ok, true);
+    assert.deepEqual((await preview({action: 'list'})).result.filter(job => job.applicant === fixtureBound).map(job => job.canonical),
       [ashby, board]);
-    assert.deepEqual([...sharedByApplicant.get('Bound')?.keys() ?? []], [ashby, board]);
+    assert.deepEqual([...sharedByApplicant.get(fixtureBound)?.keys() ?? []], [ashby, board]);
 
     await chrome.storage.session.set({'offerPathBrowserRole:45': 'apply'});
-    assert.equal((await preview({action: 'sync-scraped-jobs', applicant: 'Other', windowId: 45})).ok, true);
+    assert.equal((await preview({action: 'sync-scraped-jobs', applicant: fixtureOther, windowId: 45})).ok, true);
     assert.deepEqual((await preview({action: 'list', windowId: 45})).result, []);
-    const refreshedQueue = await preview({action: 'list', applicant: 'Bound', windowId: 45, syncWaiting: true});
+    const refreshedQueue = await preview({action: 'list', applicant: fixtureBound, windowId: 45, syncWaiting: true});
     assert.equal(refreshedQueue.ok, true, refreshedQueue.error);
     assert.deepEqual(refreshedQueue.result.map(job => [job.canonical, job.applicant, job.source]),
-      [[ashby, 'Bound', 'shared'], [board, 'Bound', 'shared']]);
+      [[ashby, fixtureBound, 'shared'], [board, fixtureBound, 'shared']]);
 
     let openedManualUrl;
     chrome.tabs.create = async ({url}) => {
       openedManualUrl = url;
       throw new Error('Fixture stopped before loading the form');
     };
-    const prepared = await preview({action: 'enqueue', mode: 'single', applicant: 'Bound', windowId: 45,
+    const prepared = await preview({action: 'enqueue', mode: 'single', applicant: fixtureBound, windowId: 45,
       start: true, links: [`${ashby}?jr_id=tracking`]});
     assert.equal(prepared.ok, true, prepared.error);
     assert.equal(prepared.result.started, true, JSON.stringify(prepared.result));
-    await new Promise(resolve => setImmediate(resolve));
+    for (let i=0;i<100 && !openedManualUrl;i++) await new Promise(resolve => setTimeout(resolve,5));
     assert.equal(openedManualUrl, `${ashby}?jr_id=tracking`);
     assert.equal((await scrape({action: 'scrape-stop'})).ok, true);
 
@@ -466,7 +475,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
 
     // The alarm resumes a saved backlog even after restarting the Scrape window's collection state.
     await chrome.storage.session.set({offerPathCollector: {}});
-    applicants = [{name: 'Bound'}];
+    applicants = [{name: fixtureBound}];
     inbox = [{id: 'complex-job', applyUrl: 'https://careers.example.com/job/1', category: 'checking'}];
     chrome.tabs.create = async () => { throw new Error('Page unavailable'); };
     const wake = async () => {

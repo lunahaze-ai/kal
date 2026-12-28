@@ -75,6 +75,13 @@ async function request(action, payload = {}) {
     throw error;
   }
   if (!reply || reply.transport) connectionLost(reply?.error, reply?.retryAfter);
+  if (!reply?.ok && reply?.error?.includes('app.offerpath.bid')) {
+    applicant.replaceChildren(new Option('Sign in to OfferPath', ''));
+    applicantReadiness.clear();
+    mode = 'single';
+    render([]);
+    connectionLost(reply.error);
+  }
   if (!reply?.ok) throw new Error(reply?.error || 'OfferPath Bid’s background worker did not respond.');
   return reply.result;
 }
@@ -1081,15 +1088,36 @@ async function refreshApplicants() {
   const selected = applicant.value;
   const applicants = await request('applicants');
   if (element('first-applicant')) element('first-applicant').hidden = applicants.length > 0;
+  const issues = element('profile-issues');
+  if (issues) {
+    const failed = applicants.filter(a => a.readiness === 'needs_setup');
+    issues.hidden = !failed.length;
+    issues.textContent = failed.map(a => (a.display || a.name)+' — '+a.setup_issues.join(' ')).join(' · ');
+  }
   applicantReadiness = new Map(applicants.map(person => [person.name, person]));
   applicant.replaceChildren(new Option('Select applicant', ''), ...applicants.map(person =>
-    new Option(person.readiness === 'ready' ? person.name : `${person.name} (needs setup)`, person.name)));
+    new Option((person.display || person.name) + (person.readiness === 'ready' ? '' : ' (needs setup)'), person.name)));
   if (applicantReadiness.has(selected)) applicant.value = selected;
   return applicants;
 }
 
+async function reloadApplicants() {
+  const button = element('refresh-profiles');
+  if (button?.disabled) return;
+  if (button) button.disabled = true;
+  try {
+    await refreshApplicants();
+    await refreshSubmissionMode();
+    await refresh({syncWaiting: Boolean(applicant.value)});
+  } catch (error) {
+    notice(error.message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+element('refresh-profiles')?.addEventListener('click', reloadApplicants);
 window.addEventListener('focus', () => {
-  if (connected) Promise.all([refreshApplicants(), applicant.value ? syncQueue() : refresh()]).then(() => render(currentJobs)).catch(error => notice(error.message));
+  if (connected) reloadApplicants();
   else connect();
 });
 updateMode();
@@ -1098,7 +1126,7 @@ decorate(document);
 function connectionLost(reason, retryAfter = 0) {
   connected = false;
   const chip = element('connection-chip');
-  chip.textContent = 'Companion unavailable';
+  chip.textContent = reason?.includes('app.offerpath.bid') ? 'OfferPath sign-in required' : 'Companion unavailable';
   chip.dataset.state = 'offline';
   element('offline-message').textContent = reason || 'The local companion did not respond.';
   element('connection-recovery').hidden = false;

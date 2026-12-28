@@ -9,7 +9,7 @@
 </head>
 <body>
   <div class="workspace">
-    <a id="first-applicant" href="applicants.html" target="_blank" style="padding:12px;color:#9bbaff" hidden>Set up applicants →</a>
+    <a id="first-applicant" href="https://app.offerpath.bid/settings#pilot" target="_blank" style="padding:12px;color:#9bbaff" hidden>Set up applicants →</a>
     <div class="context">
       <label class="applicant"><span data-icon="person" aria-hidden="true"></span><select id="applicant" aria-label="Applicant" disabled><option value="">Select applicant</option></select><span class="select-chevron" data-icon="chevron" aria-hidden="true"></span></label>
       <div class="segments" role="group" aria-label="Application mode">
@@ -21,9 +21,10 @@
       <button id="tab-run" role="tab" aria-controls="view-run" aria-selected="true">Run</button>
       <button id="tab-queue" role="tab" aria-controls="view-queue" aria-selected="false" tabindex="-1">Queue <span id="queue-busy" class="run-spinner" role="img" aria-label="Loading jobs" hidden></span><span class="badge" id="queue-count" hidden></span></button>
     </nav>
+    <div id="profile-issues" role="status" style="padding:10px 14px;color:#f5c477" hidden></div>
     <div id="connection" role="status" hidden></div>
     <section class="connection-recovery" id="connection-recovery" hidden>
-      <p id="offline-message" role="status"></p><button id="reconnect" type="button">Reconnect</button>
+      <p id="offline-message" role="status"></p><a href="https://app.offerpath.bid/settings#pilot" target="_blank" rel="noopener" style="color:#9bbaff">Open OfferPath</a> <button id="reconnect" type="button">Reconnect</button>
     </section>
     <main id="workspace-content">
       <section id="view-run" role="tabpanel" aria-labelledby="tab-run">
@@ -112,8 +113,9 @@
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <form method="dialog">
       <h2 id="settings-title">Settings</h2>
-      <a href="applicants.html" target="_blank" style="color:#9bbaff">Manage applicants and confirmed answers →</a>
-      <a href="applicants.html#global" target="_blank" style="color:#9bbaff">Global Answers →</a>
+      <a href="https://app.offerpath.bid/settings#pilot" target="_blank" style="color:#9bbaff">Manage applicants and confirmed answers →</a>
+      <button id="refresh-profiles" type="button">Refresh applicants</button>
+      <a href="https://app.offerpath.bid/settings#pilot" target="_blank" style="color:#9bbaff">Global Answers →</a>
       <label class="check"><input id="use-codex" type="checkbox" checked> Draft answers with a model</label>
       <label>Drafting provider
         <select id="draft-provider">

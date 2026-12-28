@@ -14,7 +14,7 @@ const submissionMode = permission => permission
   ? {mode: 'auto', run: 'running', runId: permission.id, parallel: capacity(permission)}
   : {mode: 'single', run: null, runId: null, parallel: 1};
 const permissionFrom = job => maySubmit(job) ? {id: job.runId, parallel: job.parallel} : null;
-const verificationNeeded = 'Complete the site’s verification in the job tab.';
+const verificationNeeded = 'Complete the site’s verification in the job tab. For email codes, check OfferPath Settings → Bid Pilot.';
 const confirmationNeeded = 'Check the original tab for a submission confirmation.';
 const submissionRejected = 'The site rejected the submission. Check the application for validation errors.';
 const siteSubmitting = 'The site showed that it was submitting. Waiting for confirmation.';

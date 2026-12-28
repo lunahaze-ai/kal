@@ -7,10 +7,31 @@ WORKSPACE = Path(__file__).resolve().parents[1]
 SUFFIX = " - Application.md"
 
 
+def managed(root, alias):
+    match = re.fullmatch(r"(.+) · ([0-9a-f]{16})", alias)
+    if not match:
+        return None
+    folder = root / "auto_bid/data/managed" / match[2]
+    pointer = folder / "current"
+    if not pointer.is_file():
+        raise ValueError("Refresh Pilot profiles in OfferPath.")
+    revision = pointer.read_text(encoding="ascii")
+    if not re.fullmatch("[0-9a-f]{20}", revision):
+        raise ValueError("Invalid Pilot profile revision.")
+    target = folder / revision / "pilot"
+    if target.resolve() != target or not (target.parent / "Profile" / (match[1]+".md")).is_file():
+        raise ValueError("Invalid Pilot profile.")
+    return target, match[1]
+
+
 def discover(workspace):
     root = workspace.resolve()
     directories = (root / "ref", root.parent / "Job Applications") if root == WORKSPACE else (root,)
-    return sorted({path.name.removesuffix(SUFFIX) for directory in directories
+    synced = {p.stem+" · "+current.parent.name
+              for current in (root/"auto_bid/data/managed").glob("*/current")
+              for rev in [current.read_text(encoding="ascii")] if re.fullmatch("[0-9a-f]{20}",rev)
+              for p in (current.parent/rev/"Profile").glob("*.md")}
+    return sorted(synced | {path.name.removesuffix(SUFFIX) for directory in directories
                    for path in directory.glob("*" + SUFFIX) if path.is_file()}, key=str.casefold)
 
 
@@ -28,12 +49,15 @@ def resolve(applicant, workspace=WORKSPACE, synthetic=False):
     if not applicant or applicant != applicant.strip():
         raise ValueError("Supply the exact selected applicant name.")
     root = workspace.resolve()
+    remote = None if synthetic else managed(root, applicant)
+    if remote:
+        return resolve(remote[1], remote[0])
     if synthetic and (root in {WORKSPACE, WORKSPACE.parent} or
                       (root.is_relative_to(WORKSPACE.parent) and not root.is_relative_to(WORKSPACE / "evals"))):
         raise ValueError("Synthetic context must live in an isolated fixture directory.")
     source_root = root if synthetic else root.parent
     filename = applicant + SUFFIX
-    if root == WORKSPACE and not synthetic:
+    if (root == WORKSPACE or (root.name == "pilot" and any(p.name == "managed" for p in root.parents[:4]))) and not synthetic:
         reference = root / "ref" / filename
         if reference.is_file():
             setup = exact_file(root / "ref", filename)
