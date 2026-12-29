@@ -1,0 +1,51 @@
+OfferPath Bid Pilot | Personal backup and restore
+
+Use a backup to recover your own applicant profiles or move them to another
+laptop you own. Keep the file and password private. Do not send them to
+other users. Each Windows account has its own Pilot data. Chrome profiles
+connected to the same local companion use the same data.
+
+1. Create a backup
+
+Open chrome://extensions in Chrome. Find OfferPath Bid Pilot, choose
+Details, then Extension options. Save your edits and confirm Global Answers.
+Under Personal backups, choose Backup Applicants. Select the profiles you
+want to keep. Enter a unique password of at least 12 characters twice,
+then choose Download encrypted backup.
+
+Find the .pilot file in Downloads. Keep a copy on a private encrypted drive
+and store the password separately in your password manager. Pilot cannot
+recover your password. If you forget it and still have the original
+profiles, create a new backup. For backups over 96 MiB, select fewer
+profiles and create separate files.
+
+2. Restore on this laptop or another laptop you own
+
+For a new installation, complete steps 1 and 2 in Pilot-Windows-Setup.txt.
+For an older installer-based copy, follow the one-time update instructions
+in that guide. Backups from v0.5.294 still work. Keep the original profiles
+until you have verified your restored copies.
+
+Open Extension options and choose Restore Applicants. Select your .pilot
+file, enter your backup password and choose Review backup. Select the
+profiles you want to restore. Pilot skips existing names, so restoring
+cannot roll an existing profile back to an earlier version.
+
+On a fresh workspace, review the Global Answers and choose Confirm answers
+and restore. If you already have Global Answers, choose Restore selected.
+Your current defaults stay in place. Different answers from your backup
+become individual overrides for the restored profiles.
+
+3. Check the results
+
+Read Restore results and review each restored profile. Check the contact
+details, professional links, resume and answers. Use Single mode to check
+a form and its attached PDF without submitting before enabling Auto.
+
+Your backup includes applicant editor fields, approved PDFs, professional
+links, Global Answers, individual overrides and custom answer rows.
+It excludes job lists, application queues, application history, learned
+answers, notes outside the editor and account credentials.
+
+A backup captures the profiles at the time you create it. Changes do not
+sync between laptops. Create a new backup after important edits.
