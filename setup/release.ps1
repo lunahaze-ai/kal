@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 if (git status --porcelain) { throw "Commit changes before packaging." }
+$start = Get-Date
 $work = Join-Path $PWD ("dist\release-" + [guid]::NewGuid())
 New-Item -ItemType Directory $work | Out-Null
 git archive HEAD -o "$work\source.zip"
@@ -20,15 +21,20 @@ if ($LASTEXITCODE) { throw "Environment creation failed" }
 $python = "$PWD\data\venv\Scripts\python.exe"
 uv pip sync setup/windows.lock --python $python --only-binary :all: --require-hashes
 if ($LASTEXITCODE) { throw "Dependency verification failed" }
-& $python -B setup/build.py
+& $python -B setup/build.py --audit
 if ($LASTEXITCODE) { throw "Setup build failed" }
 $exe = (Resolve-Path dist/OfferPathPilotSetup.exe).Path
 $scanner = (Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 if (!(Get-MpComputerStatus).RealTimeProtectionEnabled) { throw "Defender protection required" }
-$start = Get-Date
+$hash = (Get-FileHash $exe).Hash
+$audit = (Resolve-Path dist/audit).Path
+& $scanner -Scan -ScanType 3 -File $audit
+if ($LASTEXITCODE) { throw "Defender payload scan failed" }
 & $scanner -Scan -ScanType 3 -File $exe
 if ($LASTEXITCODE -or !(Test-Path $exe)) { throw "Defender scan failed" }
-if (Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $start -and $_.Resources -like "*$exe*" }) { throw "Defender reported a detection" }
+if (Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $start }) { throw "Defender reported a detection" }
+if ((Get-FileHash $exe).Hash -ne $hash) { throw "Installer changed during scan" }
 & $python -B setup/smoke.py
 if ($LASTEXITCODE) { throw "Smoke test failed" }
+if ((Get-FileHash $exe).Hash -ne $hash) { throw "Installer changed during smoke test" }
 Get-FileHash $exe | Format-List

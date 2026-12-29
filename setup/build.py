@@ -47,3 +47,19 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     subprocess.run([compiler,"/nologo","/target:winexe",icon,"/platform:x64","/r:System.IO.Compression.dll",
                     "/r:System.IO.Compression.FileSystem.dll",f"/resource:{archive},pilot.zip",
                     f"/out:{out/'OfferPathPilotSetup.exe'}",setup/"Setup.cs"],check=True)
+    if "--audit" in sys.argv:
+        # Verify the compiler embedded exactly the locally built archive before scanning.
+        if (out/"OfferPathPilotSetup.exe").read_bytes().count(archive.read_bytes()) != 1:
+            raise ValueError("Installer payload mismatch")
+        audit = out/"audit"
+        audit.mkdir()
+        with zipfile.ZipFile(archive) as z:
+            seen = set()
+            for item in z.infolist():
+                path = Path(item.filename)
+                if (path.anchor or ".." in path.parts or ":" in item.filename or path in seen
+                        or not item.filename.startswith((app, "runtime/"))):
+                    raise ValueError(item.filename)
+                seen.add(path)
+            z.extractall(audit)
+        print("Verified embedded archive:",len(seen),"files")

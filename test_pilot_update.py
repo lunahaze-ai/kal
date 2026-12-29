@@ -37,6 +37,18 @@ class Updates(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Withdrawn"):
             u.apply(self.app, self.files, "0.5.300", manual=True)
 
+    def test_recheck_before_install(self):
+        self.assertIsNone(u.candidate(dict(self.release, tag_name="v0.7.1"), "0.7.0"))
+        for response in (OSError(), json.dumps(dict(self.release,draft=True)),
+                         json.dumps(self.release).replace(self.release["assets"][0]["digest"],"sha256:"+"0"*64)):
+            with patch.object(u,"download",side_effect=[json.dumps(self.release),b"data",response]), patch.object(u,"apply") as install:
+                u.fetch(self.app,self.folder)
+                os.utime(self.folder/"ready.json",(1000,1000))
+                u.idle(self.app)
+                install.assert_not_called()
+                self.assertFalse((self.folder/"package.bin").exists())
+                self.assertEqual(u.status(self.app),"retry")
+
     def test_stable_only(self):
         self.assertIsNone(u.candidate(self.release,"0.5.296"))
         self.assertIsNone(u.candidate(self.release,"0.5.300"))
@@ -54,7 +66,7 @@ class Updates(unittest.TestCase):
         sentinel.write_bytes(b"jobs")
         os.utime(self.folder/"ready.json",(1000,1000))
         u.idle(self.app,busy=True)
-        with patch.object(u,"payload",return_value=self.files) as read:
+        with patch.object(u,"download",return_value=json.dumps(self.release)), patch.object(u,"payload",return_value=self.files) as read:
             u.idle(self.app)
             read.assert_not_called()
             os.utime(self.folder/"last-busy",(1000,1000))

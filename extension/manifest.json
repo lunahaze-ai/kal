@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OfferPath Bid Pilot",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "options_page": "applicants.html",
   "description": "Collect and classify JobRight and HiringCafe links, then prepare and manage supported applications.",
   "minimum_chrome_version": "116",

@@ -18,8 +18,10 @@ PREFIX = "OfferPath-bid/auto_bid/"
 MANIFEST = "extension/manifest.json"
 API = "https://api.github.com/repositories/1509224909/releases/latest"
 ASSET = "OfferPathPilotSetup.exe"
-WITHDRAWN = {"0.5.300"}
-BLOCKED_DIGESTS = {"sha256:948a8d89b36cde1408ee82dd71ac012d9e58d1d87ac1e484755b5691a52568b8"}
+WITHDRAWN = {"0.5.300", "0.7.1"}
+BLOCKED_DIGESTS = {
+    "sha256:f48e1d49474ea11a904820186f3e59e38e65ed78d96831c203ada84295e5ec69",
+    "sha256:948a8d89b36cde1408ee82dd71ac012d9e58d1d87ac1e484755b5691a52568b8"}
 MAX_BYTES = 128 * 1024 * 1024
 INTERVAL = 6 * 3600
 
@@ -242,6 +244,10 @@ def idle(app=APP, *, busy=False):
                     meta = json.loads(ready.read_bytes())
                     content = (folder/"package.bin").read_bytes()
                     verify(content,meta)
+                    # A release can be withdrawn while the browser is busy.
+                    current = json.loads((app/MANIFEST).read_bytes())["version"]
+                    if candidate(json.loads(download(API, 2*1024*1024)), current) != meta:
+                        raise ValueError("Staged release no longer current")
                     apply(app,payload(content),meta["version"])
                     (folder/"error.txt").unlink(missing_ok=True)
                 except Exception as exc:
