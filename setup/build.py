@@ -5,6 +5,7 @@ here = Path(__file__).resolve().parents[1]
 setup = here / "setup"
 out = here / "dist"
 out.mkdir(exist_ok=True)
+icon = "/win32icon:" + str(setup / "BidPilot.ico")
 compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 base = Path(sys.base_prefix)
 site = Path(sys.prefix)/"Lib/site-packages"
@@ -15,7 +16,7 @@ public_key="MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAraWN7O7Aw3u6Y42qE6ZySldW
 with tempfile.TemporaryDirectory(dir=out) as tmp:
     temp=Path(tmp)
     launcher=temp/"AutoBidHost.exe"
-    subprocess.run([compiler,"/nologo","/target:exe",f"/out:{launcher}",here/"NativeHostLauncher.cs"],check=True)
+    subprocess.run([compiler,"/nologo","/target:exe",icon,f"/out:{launcher}",here/"NativeHostLauncher.cs"],check=True)
     archive=temp/"pilot.zip"
     with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED,compresslevel=3) as z:
         def directory(src, prefix, skip=()):
@@ -43,6 +44,6 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
         directory(base/"Lib","runtime/Lib/",("site-packages","test","idlelib","tkinter","ensurepip"))
         directory(base/"DLLs","runtime/DLLs/")
         directory(site,"runtime/Lib/site-packages/",("direct_url.json","tests","__editable__"))
-    subprocess.run([compiler,"/nologo","/target:winexe","/platform:x64","/r:System.IO.Compression.dll",
+    subprocess.run([compiler,"/nologo","/target:winexe",icon,"/platform:x64","/r:System.IO.Compression.dll",
                     "/r:System.IO.Compression.FileSystem.dll",f"/resource:{archive},pilot.zip",
                     f"/out:{out/'OfferPathPilotSetup.exe'}",setup/"Setup.cs"],check=True)

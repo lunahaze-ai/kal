@@ -42,7 +42,8 @@ def install(extension_ids, python_exe, codex_exe, build_only):
     build = HERE / "host-build"
     build.mkdir(exist_ok=True)
     launcher = HERE / "NativeHostLauncher.cs"
-    revision = hashlib.sha256(launcher.read_bytes()).hexdigest()[:16]
+    icon = HERE / "setup" / "BidPilot.ico"
+    revision = hashlib.sha256(launcher.read_bytes() + icon.read_bytes()).hexdigest()[:16]
     executable = build / f"AutoBidHost-{revision}.exe"
     manifest = build / "manifest.json"
     registered = []
@@ -55,7 +56,7 @@ def install(extension_ids, python_exe, codex_exe, build_only):
                     registered.append(match[1])
     identities = list(dict.fromkeys([*registered, *extension_ids]))
     if not executable.is_file():
-        subprocess.run([str(compiler), "/nologo", "/target:exe", f"/out:{executable}", str(launcher)], check=True)
+        subprocess.run([str(compiler), "/nologo", "/target:exe", f"/out:{executable}", f"/win32icon:{icon}", str(launcher)], check=True)
     configuration = [python_exe.resolve(), HERE / "host.py", codex_exe.resolve(), *identities]
     write_registration_file(executable.with_suffix(".txt"), "\n".join(map(str, configuration)) + "\n")
     write_registration_file(manifest, json.dumps({

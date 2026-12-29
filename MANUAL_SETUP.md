@@ -13,6 +13,7 @@ C:\OfferPath\
       extension\manifest.json
       install_host.py
       NativeHostLauncher.cs
+      setup\BidPilot.ico
       host.py
       requirements.txt
       ...remaining source files...

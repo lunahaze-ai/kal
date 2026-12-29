@@ -458,7 +458,9 @@ export function readForm(command) {
     : platform === 'lever' && role && document.title.endsWith(` - ${role}`) ? document.title.slice(0, -(role.length + 3)) : '';
   const maxDescriptionLength = 24_000;
   const verificationControls = 'iframe[src*="/recaptcha/api2/bframe"], iframe[src*="hcaptcha.com"][title*="challenge" i], iframe[title*="security challenge" i], input[autocomplete="one-time-code"], input[name="security_code" i], input[name="verification_code" i]';
-  const challenge = [...document.querySelectorAll(verificationControls)].some(visible)
+  const challenge = (/verification code (?:was |has been )?sent to/i.test(document.body?.innerText || '')
+    && [...document.querySelectorAll('input[maxlength="1"]')].filter(visible).length >= 4)
+    || [...document.querySelectorAll(verificationControls)].some(visible)
     || [...document.querySelectorAll('h1, h2, [role="dialog"], [role="alert"]')].some(node => visible(node)
       && /^(?:verify your (?:identity|email)|human verification|enter (?:the|your) (?:one[- ]time|security|verification) code)\b/i.test(text(node)));
   const multiPage = !submitControls.length && [...form.querySelectorAll('button, input[type="button"]')].some(node =>
@@ -961,6 +963,7 @@ export function readForm(command) {
     }
     function observe(event) {
       if (!event.isTrusted || !(event.target instanceof Element)) return;
+      if (event.target.matches('input[autocomplete="one-time-code"],input[name="verification_code" i],input[name="security_code" i],input[id*="verification-code" i],input[id*="security-code" i],input[maxlength="1"]')) return;
       const inside = onForm(event.target);
       const item = index.get(event.target) || index.get(event.target.closest('button, input, textarea, select'));
       if (event.type === 'focusin') {

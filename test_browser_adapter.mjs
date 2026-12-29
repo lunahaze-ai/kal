@@ -64,6 +64,9 @@ test('Auto ignores receipt wording that was already visible before dispatch', t 
   assert.equal(readConfirmation(posting, posting, 0, ['thank you for applying.']), false);
   heading.innerText = 'Your application was successfully submitted.';
   assert.equal(readConfirmation(posting, posting, 0, ['thank you for applying.']), true);
+  document.body = {innerText:'A verification code was sent to user@example.org. To submit your application, enter the 8-character code.'};
+  document.querySelectorAll = selector => selector === 'input[maxlength="1"]' ? Array(8).fill(heading) : [];
+  assert.equal(readConfirmation(posting,posting), 'blocked:challenge');
 });
 
 test('Ashby accepts the be-in-touch success banner only on the bound submitted form', t => {

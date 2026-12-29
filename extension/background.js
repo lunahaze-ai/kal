@@ -936,6 +936,7 @@ async function handle(message) {
   }
   await requireApply(message.windowId);
   if (message.action === 'ollama-test') return queueRequest('ollama-test', {server: message.server});
+  if (message.action === 'pilot-verifications') return pilot.verificationStatuses(await queue.list(message.windowId));
   if (message.action === 'pilot-dashboard') return pilot.dashboard(queueRequest,message.refresh === true);
   if (message.action === 'applicants') {
     return pilot.sync(queueRequest);

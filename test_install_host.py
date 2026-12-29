@@ -18,9 +18,12 @@ class InstallerTests(unittest.TestCase):
             for executable in (python, codex, compiler):
                 executable.touch()
             (home / "NativeHostLauncher.cs").write_text("launcher", encoding="utf-8")
+            (home / "setup").mkdir()
+            (home / "setup/BidPilot.ico").write_bytes(b"icon")
             (home / "host.py").touch()
 
             def compile_fixture(command, *, check):
+                self.assertIn("/win32icon:" + str(home / "setup/BidPilot.ico"), command)
                 Path(command[3].removeprefix("/out:")).touch()
 
             with patch.object(install_host, "HERE", home), patch.dict(install_host.os.environ, {"SystemRoot": str(home)}), \

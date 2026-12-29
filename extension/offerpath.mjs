@@ -1,3 +1,4 @@
+import {canonicalPostingUrl} from './form.mjs';
 const origin = 'https://app.offerpath.bid';
 const signIn = 'Open app.offerpath.bid in this profile and sign in as an admin.';
 
@@ -117,23 +118,92 @@ export async function authorize(job, native) {
   return a;
 }
 
-export async function receipt(job, result) {
-  if (result !== true && result !== 'blocked:challenge') return;
-  const key = 'pilotWait:'+job.id;
+// Inspect only the displayed destination and posting. Never read code inputs.
+export function verificationPrompt() {
+  const text = (document.body?.innerText || '').replace(/\s+/g,' ');
+  const recipients = [...text.matchAll(/\b(?:verification|security) code (?:was |has been )?sent to\s+([^\s@]+@[a-z0-9.-]+\.[a-z]{2,})(?=[.,\s]|$)/gi)];
+  const controls = document.querySelectorAll('input[autocomplete="one-time-code"],input[name="verification_code" i],input[name="security_code" i],input[id*="verification-code" i],input[id*="security-code" i],input[maxlength="1"]');
+  if (document.querySelector('input[type=password]') || !Array.from(controls).some(el=>el.getClientRects().length>0)) return null;
+  if (!/(?:verification|security) code/i.test(text)) return null;
+  return {recipient:recipients.length === 1 ? recipients[0][1] : '', url:location.href};
+}
+
+async function promptFor(job) {
+  const [frame] = await chrome.scripting.executeScript({target:{tabId:job.tabId},func:verificationPrompt});
+  if (!frame?.result) return null;
+  const canonical = canonicalPostingUrl(job.canonical || job.url);
+  const page = new URL(frame.result.url);
+  const valid = canonical && canonicalPostingUrl(page.href) === canonical;
+  return {canonical:valid ? canonical : null,recipient:frame.result.recipient?.toLowerCase()};
+}
+
+const waitKey = job => 'pilotWait:'+job.id+':'+(job.startedAt ?? 0);
+const inFlight = new Map();
+export function receipt(job, result) {
+  if (result !== true && result !== 'blocked:challenge') return Promise.resolve();
+  const key = waitKey(job);
+  // Order registration and completion per attempt without serializing parallel jobs.
+  const task = (inFlight.get(key) || Promise.resolve()).catch(()=>{}).then(()=>updateWait(job,result,key));
+  inFlight.set(key,task);
+  return task.finally(()=>{ if (inFlight.get(key)===task) inFlight.delete(key); });
+}
+
+async function updateWait(job,result,key) {
   const saved = (await chrome.storage.session.get(key))[key];
+  const close = async () => {
+    if (saved?.attempt) await request('waits',{attempt:saved.attempt,done:true},saved.scope);
+  };
   if (result === true) {
-    if (saved) await request('waits',{attempt:saved.attempt,done:true},saved.scope);
-    await chrome.storage.session.remove([key,'pilotRun:'+job.id+':'+(job.startedAt ?? 0)]);
+    try { await close(); }
+    finally { await chrome.storage.session.remove([key,'pilotRun:'+job.id+':'+(job.startedAt ?? 0)]); }
     return;
   }
-  if (saved || !job.tabId) return;
-  const [frame] = await chrome.scripting.executeScript({target:{tabId:job.tabId},func:()=>
-    Array.from(document.querySelectorAll('input[autocomplete="one-time-code"],input[name="verification_code"],input[name="security_code"],input[id*="verification-code"],input[id*="security-code"]'))
-      .some(el=>el.getClientRects().length>0) && !document.querySelector('input[type=password]')});
-  if (!frame?.result) return;
+  if (!job.tabId) return;
+  const prompt = await promptFor(job);
+  if (!prompt) return;
+  if (saved?.attempt && saved.tabId===job.tabId && saved.alias===job.applicant &&
+      prompt.canonical && saved.canonical===prompt.canonical && saved.email.toLowerCase()===prompt.recipient) return;
   const a = await authorize(job);
-  const attempt = await hash([a.scope,job.id,job.startedAt],36);
-  const employer = String(job.company || job.preview?.observation?.posting?.company || '').trim().slice(0,120);
-  await request('waits',{attempt,account:a.id,revision:a.revision,employer},a.scope);
-  await chrome.storage.session.set({[key]:{attempt,scope:a.scope}});
+  const binding = {account:a.id,scope:a.scope,tabId:job.tabId,alias:job.applicant,email:a.email};
+  if (!prompt.canonical || prompt.recipient !== a.email.toLowerCase()) {
+    await chrome.storage.session.set({[key]:{...binding,status:'review'}});
+    await close();
+    return;
+  }
+  const link = new URL(prompt.canonical);
+  const provider = link.hostname.endsWith('.greenhouse.io') ? 'greenhouse'
+    : link.hostname==='jobs.ashbyhq.com' ? 'ashby' : 'lever';
+  const posting = link.pathname.replace(/\/(apply|application)\/?$/,'').split('/').pop();
+  const attempt = await hash([a.scope,a.key,a.stamp,job.id,job.startedAt,job.tabId,prompt.canonical],36);
+  const source = job.preview?.posting || job.preview?.observation?.posting || {};
+  const employer = String(source.employer || source.company || job.preview?.job?.employer || job.company || '').trim().slice(0,120);
+  const title = String(source.role || source.title || job.preview?.job?.role || job.title || '').trim().slice(0,200);
+  if (!employer) {
+    await chrome.storage.session.set({[key]:{...binding,status:'review'}});
+    return;
+  }
+  await request('waits',{attempt,account:a.id,revision:a.revision,employer,title,provider,posting},a.scope);
+  await chrome.storage.session.set({[key]:{...binding,attempt,canonical:prompt.canonical}});
+}
+
+export async function verificationStatuses(jobs) {
+  const active = jobs.filter(j=>j.tabId!=null && ['attention','filled','uncertain','submitting','manual-submitting'].includes(j.status));
+  if (!active.length) return [];
+  const stored = await chrome.storage.session.get(active.map(waitKey));
+  const waiting = active.map(job=>[job,stored[waitKey(job)]]).filter(([j,s])=>s && s.tabId===j.tabId && s.alias===j.applicant);
+  if (!waiting.length) return [];
+  const response = await request('waits');
+  if (!Array.isArray(response.data)) return [];
+  const results = await Promise.all(waiting.map(async ([job,s])=>{
+    if (s.scope!==response.scope) return [];
+    const row = response.data.find(r=>s.attempt && r.attempt===s.attempt && r.email===s.email && r.account===s.account);
+    const prompt = await promptFor(job).catch(()=>null);
+    if (!prompt) return [];
+    const ready = row?.ready && Number.isSafeInteger(row.messageId) && prompt.canonical &&
+      prompt.canonical===s.canonical && prompt.recipient===s.email.toLowerCase();
+    return [{id:job.id,startedAt:job.startedAt,tabId:job.tabId,email:s.email,
+      status:ready?'ready':row?.status==='waiting'?'waiting':'review',
+      url:ready?origin+'/api/pilot/waits/'+s.attempt+'/message/'+row.messageId:null}];
+  }));
+  return results.flat();
 }

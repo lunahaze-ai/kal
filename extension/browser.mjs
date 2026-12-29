@@ -728,7 +728,9 @@ export function readConfirmation(expectedUrl, reviewedUrl, waitMs = 0, receiptBa
     const page = route(new URL(location.href));
     if (!page) return null;
     const selectors = 'iframe[src*="/recaptcha/api2/bframe"], iframe[src*="hcaptcha.com"][title*="challenge" i], iframe[title*="security challenge" i], input[autocomplete="one-time-code"], input[name="security_code" i], input[name="verification_code" i], input[id*="security-code" i], input[id*="verification-code" i]';
-    if (!capture && ([...document.querySelectorAll(selectors)].some(visible)
+    if (!capture && (/verification code (?:was |has been )?sent to/i.test(document.body?.innerText || '')
+        && [...document.querySelectorAll('input[maxlength="1"]')].filter(visible).length >= 4
+        || [...document.querySelectorAll(selectors)].some(visible)
         || [...document.querySelectorAll('h1, h2, [role="dialog"], [role="alert"]')].some(node => visible(node)
           && /^(?:verify your (?:identity|email)|human verification|enter (?:the|your) (?:one[- ]time|security|verification) code)\b/i.test(normalize(node.innerText || ''))))) {
       return 'blocked:challenge';

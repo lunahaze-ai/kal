@@ -45,6 +45,23 @@ const preparationLabels = {
 let mode = 'single';
 let view = 'run';
 let currentJobs = [];
+let verificationRows = [];
+function drawVerification(parent, job) {
+  const row = verificationRows.find(v => v.id === job.id && v.startedAt === job.startedAt && v.tabId === job.tabId);
+  if (!row || finalStates.includes(job.status)) return false;
+  const block = append(parent, 'section', '');
+  block.className = 'verification-mail';
+  append(block, 'strong', 'Email verification required');
+  append(block, 'span', row.email);
+  if (row.url) {
+    const link = append(block, 'a', 'Open matching email ↗');
+    link.href = row.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  } else append(block, 'span', row.status === 'waiting' ? 'Waiting for verification email…' : 'No unique match. Check the inbox manually.');
+  append(block, 'small', 'Check the sender and enter the code in this job’s tab.');
+  return true;
+}
 let connected = false;
 let applicantReadiness = new Map();
 let attentionFocus;
@@ -484,7 +501,7 @@ function drawCurrent(job, waiting) {
   if (status === 'skipped') {
     append(details, 'p', job.message || 'The application was already recorded in history.');
   } else if (job && !finalStates.includes(job.status)) {
-    if (status === 'filled' && job.run !== 'running') append(details, 'p', 'Review and submit in the job tab.');
+    if (!drawVerification(details,job) && status === 'filled' && job.run !== 'running') append(details, 'p', 'Review and submit in the job tab.');
     if (message && jobNotice.hidden) append(details, 'p', message);
     if (job.preview?.fields) renderAnswers(details, job, priorDetails);
   }
@@ -513,6 +530,7 @@ function drawList(id, jobs, empty) {
     const identity = append(heading, 'div', '');
     append(identity, 'h2', employer);
     append(identity, 'p', role);
+    drawVerification(card,job);
     if (queueList && job.source === 'jobright') append(identity, 'p', 'JobRight');
     if (queueList && job.source === 'shared') append(identity, 'p', 'Shared');
     const status = job.deferred && job.status === 'attention' ? 'Review later'
@@ -1144,6 +1162,7 @@ updateMode();
 readDraftSettings().then(showDraftSettings).catch(error => notice(error.message));
 decorate(document);
 function connectionLost(reason, retryAfter = 0) {
+  verificationRows = [];
   connected = false;
   const chip = element('connection-chip');
   chip.textContent = reason?.includes('app.offerpath.bid') ? 'OfferPath unavailable' : 'Companion unavailable';
@@ -1255,6 +1274,13 @@ const maintenanceTimer = setInterval(() => {
     if (periodic) await (applicant.value ? syncQueue() : refresh());
     if (awaitingReceipt || currentJobs.some(job => ['filled', 'attention', 'uncertain'].includes(job.status))) {
       await request('check-receipts');
+      if (periodic) {
+        const next = await request('pilot-verifications').catch(() => []);
+        if (connected && Array.isArray(next) && JSON.stringify(next) !== JSON.stringify(verificationRows)) {
+          verificationRows = next;
+          render(currentJobs);
+        }
+      }
     }
   })().catch(error => notice(error.message)).finally(() => { maintenance = undefined; });
 }, 500);
