@@ -1,0 +1,18 @@
+name: Suspend Pilot v0.5.300
+on:
+  push:
+    branches: [suspend-pilot-05300]
+permissions:
+  contents: write
+jobs:
+  suspend:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          repo=lunahaze-ai/kal
+          id=$(gh api repos/$repo/releases/tags/v0.5.300 --jq .id)
+          gh api --method PATCH repos/$repo/releases/$id -F draft=true --jq .draft
+          test "$(gh api repos/$repo/releases/$id --jq .draft)" = true
