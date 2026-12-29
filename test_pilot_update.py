@@ -27,6 +27,16 @@ class Updates(unittest.TestCase):
             name=u.ASSET,size=4,digest="sha256:"+u.sha256(b"data").hexdigest(),
             browser_download_url="https://github.com/lunahaze-ai/kal/releases/download/v0.5.296/"+u.ASSET)])
 
+    def test_withdrawn_release(self):
+        self.assertIsNone(u.candidate(dict(self.release, tag_name="v0.5.300"), "0.5.299"))
+        meta = u.candidate(self.release, "0.5.295")
+        with self.assertRaisesRegex(ValueError, "Withdrawn"):
+            u.verify(b"data", dict(meta, version="0.5.300"))
+        with self.assertRaisesRegex(ValueError, "Withdrawn"):
+            u.verify(b"data", dict(meta, digest=next(iter(u.BLOCKED_DIGESTS))))
+        with self.assertRaisesRegex(ValueError, "Withdrawn"):
+            u.apply(self.app, self.files, "0.5.300", manual=True)
+
     def test_stable_only(self):
         self.assertIsNone(u.candidate(self.release,"0.5.296"))
         self.assertIsNone(u.candidate(self.release,"0.5.300"))

@@ -19,7 +19,7 @@ The backup and restore tools cover local profiles only. Scraping and
 job queues stay local. Automatic update instructions below apply to
 compatible stable releases only.
 
-OfferPath Bid Pilot v0.5.300 | Windows setup and job collection
+OfferPath Bid Pilot v0.5.301 | Windows setup and job collection
 
 For a Windows 10 or 11 x64 account with Google Chrome. No applicant,
 resume, application answers, Python installation or API key required.
@@ -79,7 +79,7 @@ Type chrome://extensions into Chrome's address bar and press Enter.
 Enable Developer mode, choose Load unpacked, click the folder picker's
 address bar, paste the copied path and press Enter. Choose Select Folder.
 If needed, use Copy extension folder again in Setup.
-Verify OfferPath Bid Pilot shows version 0.5.300. Pin it from Chrome's
+Verify OfferPath Bid Pilot shows version 0.5.301. Pin it from Chrome's
 puzzle-piece menu. Close Setup and skip the applicant setup tab.
 If managed Chrome blocks developer extensions, contact your administrator.
 

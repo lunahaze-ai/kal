@@ -18,6 +18,8 @@ PREFIX = "OfferPath-bid/auto_bid/"
 MANIFEST = "extension/manifest.json"
 API = "https://api.github.com/repositories/1509224909/releases/latest"
 ASSET = "OfferPathPilotSetup.exe"
+WITHDRAWN = {"0.5.300"}
+BLOCKED_DIGESTS = {"sha256:948a8d89b36cde1408ee82dd71ac012d9e58d1d87ac1e484755b5691a52568b8"}
 MAX_BYTES = 128 * 1024 * 1024
 INTERVAL = 6 * 3600
 
@@ -41,11 +43,11 @@ def candidate(release, current):
     tag = release["tag_name"]
     if release["draft"] or release["prerelease"] or not tag.startswith("v"):
         return None
-    if version(tag[1:]) <= version(current):
+    if tag[1:] in WITHDRAWN or version(tag[1:]) <= version(current):
         return None
     asset, = [a for a in release["assets"] if a["name"] == ASSET]
     url = f"https://github.com/lunahaze-ai/kal/releases/download/{tag}/{ASSET}"
-    if (asset["browser_download_url"] != url or not 0 < asset["size"] <= MAX_BYTES
+    if (asset.get('digest') in BLOCKED_DIGESTS or asset["browser_download_url"] != url or not 0 < asset["size"] <= MAX_BYTES
             or not re.fullmatch(r"sha256:[0-9a-f]{64}", asset["digest"])):
         raise ValueError("Unexpected release asset")
     return dict(version=tag[1:], url=url, size=asset["size"], digest=asset["digest"])
@@ -71,6 +73,8 @@ def download(url, limit):
 
 
 def verify(content, meta):
+    if meta.get("version") in WITHDRAWN or meta["digest"] in BLOCKED_DIGESTS:
+        raise ValueError("Withdrawn release")
     if len(content) != meta["size"] or "sha256:"+sha256(content).hexdigest() != meta["digest"]:
         raise ValueError("Installer checksum mismatch")
 
@@ -111,6 +115,8 @@ def write(path, data):
 def apply(app, files, expected, *, manual=False):
     old = json.loads((app/MANIFEST).read_bytes())
     new = json.loads(files[MANIFEST])
+    if expected in WITHDRAWN:
+        raise ValueError("Withdrawn release")
     if version(expected) <= version(old["version"]):
         return False
     if new["version"] != expected or not old.get("key") or any(
