@@ -2,7 +2,49 @@ import {canonicalPostingUrl} from './form.mjs';
 const origin = 'https://app.offerpath.bid';
 const signIn = 'Open app.offerpath.bid in this profile and sign in as an admin.';
 
-export async function request(path, body, expected) {
+let companion;
+export function useCompanion(native) { companion=native; }
+
+function failure(state) {
+  const messages={
+    revoked:'Device access expired or was revoked. Forget this PC and reconnect in OfferPath sync.',
+    denied:'An OfferPath admin account is required.',
+    changed:'Workspace changed. Review the connected account.',
+    conflict:'Sheet or profile changed. Reload and try again.',
+    server:'OfferPath could not complete the request. Check the server version.',
+    offline:'Cannot verify admin access. Check the companion and OfferPath connection.',
+    oversize:'The sync response is too large. Reduce the batch size.',
+  };
+  return Object.assign(Error(messages[state] || signIn),{state});
+}
+
+export async function device(command,expected) {
+  if (command==='status' || command==='forget') return companion('pilot-device',{command});
+  if (command==='inspect') {
+    const {scope,account}=await browserRequest('directory');
+    return {scope,account};
+  }
+  if (command!=='connect' || !expected) throw failure('changed');
+  const pending=await companion('pilot-device',{command:'start'});
+  if(pending.state!=='pending') throw failure(pending.state==='paired'?'changed':pending.state);
+  const {data}=await browserRequest('devices',{action:'pair',digest:pending.digest,name:pending.name},expected);
+  if(JSON.stringify([data.workspace,data.user])!==expected) throw failure('changed');
+  const result=await companion('pilot-device',{command:'finish',digest:pending.digest,
+    workspace:data.workspace,user:data.user,id:data.id});
+  if(result.state!=='paired') throw failure(result.state);
+  return result;
+}
+
+export async function request(path,body,expected,profile={}) {
+  if(companion) {
+    const result=await companion('pilot-device',{command:'fetch',path,body,expected,...profile});
+    if(result.state==='connected') return {...result,device:true};
+    if(result.state!=='unpaired') throw failure(result.state);
+  }
+  return browserRequest(path,body,expected);
+}
+
+async function browserRequest(path, body, expected) {
   const tab = (await chrome.tabs.query({url: origin+'/*'})).find(t => !t.discarded);
   if (!tab) throw Object.assign(Error(signIn),{state:'closed'});
   const [frame] = await chrome.scripting.executeScript({
@@ -14,7 +56,7 @@ export async function request(path, body, expected) {
       options.signal = AbortSignal.timeout(15000);
       const session = await fetch('/api/auth/session', options);
       if (!session.ok) return {state:session.status===401?'signed-out':'offline'};
-      const {role, workspace_id, user_id, must_change_password} = await session.json();
+      const {role, workspace_id, user_id, must_change_password,username,workspace_name} = await session.json();
       const scope = JSON.stringify([workspace_id,user_id]);
       if (!role) return {state:'signed-out'};
       if (role !== 'admin' || !workspace_id || !user_id || must_change_password) return {state:'denied'};
@@ -23,11 +65,11 @@ export async function request(path, body, expected) {
       const response = await fetch('/api/pilot/'+path, {...options, headers,
         ...(body ? {method:'POST',body:JSON.stringify(body)} : {})});
       if (!response.ok) return {state:response.status===401?'signed-out':response.status===403?'denied':[409,422].includes(response.status)?'conflict':'server'};
-      return {scope, workspace_id, data:await response.json()};
+      return {scope, workspace_id, account:[username,workspace_name||workspace_id].join(' / '),data:await response.json()};
     },
   }).catch(() => []);
   if (frame?.result?.state==='conflict') throw Object.assign(Error('Sheet or profile changed. Reload and try again.'),{state:'conflict'});
-  if (!frame?.result || frame.result.state) throw Object.assign(Error(signIn),{state:frame?.result?.state || 'offline'});
+  if (!frame?.result || frame.result.state) throw failure(frame?.result?.state || 'offline');
   return frame.result;
 }
 
@@ -54,9 +96,12 @@ export async function sync(native, entries) {
       const args = {name:a.fields.name,key:a.key,revision:a.stamp};
       let result = await native('pilot-sync',args);
       if (result.missing) {
-        const {data} = await request('profiles/'+a.id,null,a.scope);
-        if (data.revision !== a.revision || data.defaults.version !== a.version) throw Error('Refresh Pilot profiles.');
-        result = await native('pilot-sync',{...args,profile:data});
+        const {data,device} = await request('profiles/'+a.id,null,a.scope,{args,revision:a.revision,version:a.version});
+        if(device) result=data;
+        else {
+          if (data.revision !== a.revision || data.defaults.version !== a.version) throw Error('Refresh Pilot profiles.');
+          result = await native('pilot-sync',{...args,profile:data});
+        }
       }
       if (result.applicant.name !== a.alias) throw Error('Profile mismatch.');
       if (result.applicant.readiness === 'needs_setup') throw Error('Check the profile and PDF in OfferPath.');

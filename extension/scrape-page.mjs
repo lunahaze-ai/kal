@@ -96,6 +96,18 @@ export function handoffFeedback({accepted, duplicates, skipped, platform}) {
   return messages.join(' ');
 }
 
+export function captureSummary(metrics) {
+  const {added=0,duplicates=0,filtered=0,failed=0,unresolved=0}=metrics||{};
+  const total=added+duplicates+filtered+failed+unresolved;
+  if(!total) return null;
+  const rate=added/total;
+  const details=[total.toLocaleString()+' reviewed'];
+  for(const [n,label] of [[duplicates,'already saved'],[filtered,'filtered'],[unresolved,'unresolved'],[failed,'failed']]){
+    if(n) details.push(n.toLocaleString()+' '+label);
+  }
+  return {rate,links:countLabel(added,'link')+' saved',details:details.join(' \u00b7 ')};
+}
+
 function renderJob(job, sent) {
   const destination = jobDestination(job);
   const title = job.title || 'Untitled job';
@@ -300,6 +312,18 @@ function connectScrapePage() {
       const detailText = message || (!running && 'Open a JobRight jobs page in this Chrome window to begin.') || '';
       setText(detail, detailText);
       detail.hidden = !detailText || detailText === `${status}.`;
+    }
+    const run=state.discovery?.run;
+    const metrics=captureSummary(cafeVisible(state)
+      ? (!run?.applicant || run.applicant===applicant.value ? run : null)
+      : state.applicant===applicant.value ? state.metrics : null);
+    element('capture-summary').hidden=!metrics;
+    if(metrics) {
+      setText(element('capture-links'),metrics.links);
+      setText(element('capture-rate'),metrics.rate.toLocaleString(undefined,{style:'percent',maximumFractionDigits:1})+' of reviewed');
+      element('capture-meter').value=metrics.rate;
+      setText(element('capture-breakdown'),metrics.details);
+      if(!cafeVisible(state) && /^Collected \d+ jobs?/.test(message)) element('collection-detail').hidden=true;
     }
     setText(element('collection-total'), countLabel(jobs.length, 'job'));
     const error = element('collection-error');

@@ -25,3 +25,22 @@
 #sheet-panel .sheet-grid label:hover {background:var(--hover)}
 #sheet-panel .sheet-grid label small {font-variant-numeric:tabular-nums}
 .sheet-result {color:var(--blue)}
+#distribution-progress,.capture-summary {min-width:0;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#distribution-progress {border-top:1px solid var(--line);padding-top:10px}
+#distribution-progress strong,.capture-summary strong {color:var(--white);font-weight:600;font-size:13px}
+#distribution-progress p,.capture-summary p {margin:4px 0 0;line-height:1.5}
+#distribution-progress p:empty,#distribution-progress[hidden],.capture-summary[hidden] {display:none}
+#distribution-state {float:right}
+#distribution-state[data-tone=done] {color:var(--green)}
+#distribution-state[data-tone=active] {color:var(--blue)}
+#distribution-state[data-tone=warning] {color:var(--amber)}
+.capture-summary>div {display:flex;justify-content:space-between;gap:6px;align-items:baseline;flex-wrap:wrap}
+.capture-summary meter {display:block;width:100%;height:6px;margin-top:5px}
+.capture-summary meter::-webkit-meter-bar {background:var(--line);border:0;border-radius:6px;height:4px}
+.capture-summary meter::-webkit-meter-optimum-value {background:var(--blue);border-radius:6px}
+#distribution-progress:not([hidden])+#sheet-panel {margin-top:0}
+@media (prefers-reduced-motion:no-preference) {
+  .capture-summary meter::-webkit-meter-optimum-value {transition:width .35s ease}
+  .collection-dot[data-state=running] {animation:collection-breathe 2.8s ease-in-out infinite}
+}
+@keyframes collection-breathe {50% {opacity:.55}}

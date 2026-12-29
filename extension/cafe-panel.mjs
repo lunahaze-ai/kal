@@ -204,8 +204,6 @@ export function cafePanel(element, action, review) {
       if (active) {
         element('cafe-progress').textContent = [run.page && 'Page ' + run.page +
           (run.pages > run.page ? ' / ' + run.pages : ''), run.skipped && run.skipped + ' previously checked', run.recovered && run.recovered + ' resolved on retry'].filter(Boolean).join(' · ');
-        element('cafe-counts').textContent = [run.added + ' added', run.duplicates + (run.duplicates === 1 ? ' duplicate' : ' duplicates'),
-          run.filtered + ' filtered', run.unresolved && run.unresolved + ' unresolved', run.failed && run.failed + ' failed'].filter(Boolean).join(' · ');
         element('switch-role').disabled = true;
         element('switch-role').title = 'Stop capture before switching to Apply';
       }

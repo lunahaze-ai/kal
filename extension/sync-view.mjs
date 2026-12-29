@@ -14,12 +14,14 @@ export function describeSync(report) {
   const {state,total,synced,globals,last} = report;
   const online = state==='connected';
   const messages = {
-    closed:'Open OfferPath in this Chrome profile and keep the tab open.',
+    revoked:'Device access ended. Forget this PC and connect again.',
+    conflict:'Refresh after reviewing the latest sheet or profile changes.',
+    closed:'Sign in to OfferPath here, then choose Connect this PC to sync without a tab.',
     denied:'An admin account with a current password is required.',
     'signed-out':'Sign in to OfferPath as an admin.',
     server:'The Pilot API is unavailable. Check the OfferPath server version.',
     changed:'The workspace or profiles changed. Sync again.',
-    offline:'Could not reach OfferPath. Check your connection and refresh its tab.',
+    offline:'Could not reach OfferPath. Check your connection and companion.',
   };
   const complete = online && total>0 && synced===total && globals==='Synced';
   const reached = online || ['denied','signed-out','changed','server'].includes(state);
@@ -89,7 +91,44 @@ export function createSyncView(element,request) {
     active={refresh,task};
     return task;
   }
-  panel.addEventListener('toggle',()=>{if(panel.open) updateStatus();});
+  const action=element('device-action');
+  const info=element('device-info');
+  const label=element('device-label');
+  let pairing,paired=false;
+  async function manage(clicked=false) {
+    if(!clicked && pairing) return;
+    action.disabled=true;
+    try {
+      if(clicked && !pairing) {
+        pairing=paired?{forget:true}:await request('pilot-device',{command:'inspect'});
+        info.hidden=false;
+        info.textContent=paired?'Stop shared sync for all browsers here. Revoke this device in OfferPath settings to invalidate the grant.':
+          'Connect '+pairing.account+' for one year? All Pilot browsers on this Windows account can sync applicant data, sheets and verification status after sign-out. Use only on a trusted account.';
+        action.textContent=paired?'Confirm forget':'Confirm connection';
+        return;
+      }
+      const command=clicked?(pairing.forget?'forget':'connect'):'status';
+      const result=await request('pilot-device',{command,expected:pairing?.scope});
+      if(!['paired','unpaired'].includes(result.state)) throw Error('Check the Windows companion.');
+      pairing=null;
+      paired=result.state==='paired';
+      label.textContent=paired?'This PC / '+result.workspace+' / '+result.id.slice(-6):'Browser session';
+      action.textContent=paired?'Forget this PC':'Connect this PC';
+      info.hidden=true;
+      if(clicked) button.click();
+    } catch(error) {
+      pairing=null;
+      info.hidden=false;
+      info.textContent=error.message;
+      action.textContent=paired?'Forget this PC':'Connect this PC';
+    } finally {action.disabled=false;}
+  }
+  action.addEventListener('click',()=>manage(true));
+  panel.addEventListener('toggle',()=>{
+    if(panel.open) {updateStatus();manage();}
+    else {pairing=null;info.hidden=true;}
+  });
+  if(panel.open) manage();
   element('show-sync').addEventListener('click',()=>{
     element('settings-dialog').close();
     panel.open=true;

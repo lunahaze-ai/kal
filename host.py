@@ -5436,6 +5436,9 @@ def serve(stdin, stdout, activity=None):
                 alias = message["name"]+" · "+key
                 target, _ = applicant_sources.managed(WORKSPACE, alias)
                 result = {"current":target.parent.name == message["revision"]}
+            elif operation == "pilot-device":
+                import pilot_device
+                result = pilot_device.handle(message,lambda args: sync_managed(args,WORKSPACE))
             elif operation == "pilot-sync":
                 result = sync_managed(message, WORKSPACE)
             elif operation == "profile-extract":

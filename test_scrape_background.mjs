@@ -55,6 +55,7 @@ test('Scrape keeps running alongside Apply through refreshes, scheduler failures
       nativeCalls.push(message.operation);
       let result;
       switch (message.operation) {
+        case 'pilot-device': result = {state:'unpaired'}; break;
         case 'pilot-current': result = {current:true}; break;
         case 'pilot-sync': result = {applicant:{name:message.name+' · '+message.key}}; break;
         case 'applicants': result = {applicants}; break;

@@ -63,8 +63,17 @@ function fixture(scenario) {
         panel.querySelector('button').click();
         await delay();
         check(panel.querySelector('summary').textContent.includes('Also for Sam'),'second applicant saved');
+        check(!el('distribution-progress').hidden,'progress stays visible');
         check(!panel.querySelectorAll('input')[2].checked,'independent complex settings');
       }
+      const collected=el('local-results');
+      const toggle=el('toggle-collected');
+      check(!collected.open && !el('job-search').getClientRects().length,'all results closed initially');
+      toggle.click();
+      check(collected.open && el('job-search').getClientRects().length,'show collected controls');
+      toggle.click();
+      check(!collected.open && !el('job-results').getClientRects().length,'collapse entire list');
+      toggle.click();
       check(el('scrape-title').textContent.includes(discovery.onSource?'HiringCafe':'JobRight'),'heading');
       if (discovery.onSource) {
         check(document.querySelectorAll('.job-score').length===1,'nullable score');
@@ -89,6 +98,9 @@ function fixture(scenario) {
           el('collector').click();
           await delay();
           check(el('collector').textContent==='Stop Capture','start');
+          check(el('capture-links').textContent==='1 link saved','saved count');
+          check(el('capture-meter').value===0.5,'save rate');
+          check(el('capture-summary').scrollWidth<=el('capture-summary').clientWidth+1,'summary width');
           if(scenario==='stopped'){
             el('collector').click();await delay();
             check(el('collector').textContent==='Start Capture','stop');

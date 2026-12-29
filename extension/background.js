@@ -69,6 +69,7 @@ function browserId() {
 }
 
 let clearRevision = 0;
+pilot.useCompanion(queueRequest);
 const sheetBridge = createSheetBridge(queueRequest, syncSharedQueue);
 const sharedSyncs = new Map();
 function syncSharedQueue(windowId, applicant) {
@@ -445,7 +446,7 @@ async function resumeRefreshedCollector(tabId, tab) {
   const next = await updateCollector(state => {
     if (!state.running || state.runId !== before.runId || state.phase !== 'refreshing') return state;
     if (!validTab) return {...state, running: false, message: 'Open the JobRight jobs board to resume collection.'};
-    return {...state, runId: resumedId, contentRunId: resumedId, documentId: null, phase: 'collecting',
+    return {...state, runId: resumedId, contentRunId: resumedId, previousMetrics:state.metrics, documentId: null, phase: 'collecting',
       leaseUntil: Date.now() + collectorLease, boardUrl: tab.url,
       refreshInterval: settings.refreshMinutes * minute, refreshAt: null,
       message: 'Checking the refreshed JobRight jobs board…'};
@@ -532,6 +533,10 @@ async function recoverCollectors() {
 }
 
 function applyCollectorProgress(state, update) {
+  const keys=['added','duplicates','filtered','failed','unresolved'];
+  if (update.metrics && keys.every(k=>Number.isSafeInteger(update.metrics[k]) && update.metrics[k]>=0)) {
+    state={...state,metrics:Object.fromEntries(keys.map(k=>[k,(state.previousMetrics?.[k]||0)+update.metrics[k]]))};
+  }
   if (update.heartbeat) return state.phase === 'collecting' ? {...state, leaseUntil: Date.now() + collectorLease} : state;
   const detail = typeof update.message === 'string' ? update.message.slice(0, 220) : '';
   if (!update.running && state.refreshInterval && update.retryable === true) return retryRefresh(state, detail);
@@ -645,7 +650,7 @@ async function handleScrape(message) {
     const inbox = binding.state === 'unavailable' ? {jobsError: binding.error}
       : await workflow.panelInbox(message.revision).catch(error => ({jobsError: error.message}));
     if (!workflow.busy() && inbox.jobs?.some(needsScrapeClassification)) classifyPending(windowId, identity);
-    return {...inbox, discovery, applicant, platform: binding, complexPlatform: complexBinding, running: here && state.running,
+    return {...inbox, discovery, applicant, metrics:here && applicant===state.applicant ? state.metrics??null : null, platform: binding, complexPlatform: complexBinding, running: here && state.running,
       phase: here && state.running ? state.phase : '', message: here ? state.message : '',
       refreshAt: here && state.running ? state.refreshAt : null};
   }
@@ -942,6 +947,7 @@ async function handle(message) {
   }
   await requireApply(message.windowId);
   if (message.action === 'ollama-test') return queueRequest('ollama-test', {server: message.server});
+  if (message.action === 'pilot-device') return pilot.device(message.command,message.expected);
   if (message.action === 'pilot-sheets') return sheetBridge.apply(message);
   if (message.action === 'pilot-verifications') return pilot.verificationStatuses(await queue.list(message.windowId));
   if (message.action === 'pilot-dashboard') return pilot.dashboard(queueRequest,message.refresh === true);

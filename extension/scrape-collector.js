@@ -375,8 +375,14 @@
 
   const post = async (run, type, data) => chrome.runtime.sendMessage({type, runId: run.runId, ...data});
 
+  function metrics(run) {
+    return {added:run.links.size,duplicates:run.alreadySaved,
+      filtered:run.alreadyApplied+run.unscored+run.linkedInExcluded,
+      failed:run.skipped, unresolved:Math.max(0,run.collected-run.links.size)};
+  }
+
   async function progress(run, running, message, completed = false, retryable = false) {
-    const result = {running, message, completed, collected: run.collected, skipped: run.skipped, limit: run.limit,
+    const result = {running, message, completed, metrics:metrics(run), collected: run.collected, skipped: run.skipped, limit: run.limit,
       ...(retryable && {retryable: true})};
     if (!running) lastResult = {runId: run.runId, result, stopped: run.controller.signal.aborted};
     try {
@@ -414,6 +420,7 @@
     if (run.excludedJobIds.has(entry.id)) return;
     run.collectedJobIds.add(entry.id);
     ++run.collected;
+    if (reply.savedApplyUrl) run.links.add(entry.id);
     if (reply.savedApplyUrl && !run.controller.signal.aborted) advanceCard(entry.id);
     activity(run, 'Collecting');
     await progress(run, true, `Collected ${run.collected} ${run.collected === 1 ? 'job' : 'jobs'}â€¦`);
@@ -423,6 +430,7 @@
     const {signal} = run.controller;
     if (signal.aborted || run.excludedJobIds.has(id)) return;
     run.excludedJobIds.add(id);
+    run.links.delete(id);
     if (run.collectedJobIds.delete(id)) --run.collected;
     ++run.linkedInExcluded;
     if (hiddenLinkedIn.has(id)) {
@@ -490,7 +498,7 @@
       if (signal.aborted || run.heartbeatPending) return;
       run.heartbeatPending = true;
       try {
-        const reply = await post(run, 'offerpath-scrape-progress', {heartbeat: true, running: true});
+        const reply = await post(run, 'offerpath-scrape-progress', {heartbeat: true, running: true, metrics:metrics(run)});
         if (reply?.accepted === false) run.controller.abort();
       } catch {
         // The worker can recover an expired lease by querying this document.
@@ -604,7 +612,7 @@
           savedJobIds: new Set(Array.isArray(message.savedJobIds) ? message.savedJobIds : []),
           controller: new AbortController(), collected: 0, skipped: 0, alreadySaved: 0, alreadyApplied: 0, unscored: 0,
           boundaryScore: null, lookups: 0,
-          linkedInExcluded: 0, linkedInHidden: 0, pendingExclusions: new Set(), excludedJobIds: new Set(), collectedJobIds: new Set()};
+          linkedInExcluded: 0, linkedInHidden: 0, pendingExclusions: new Set(), excludedJobIds: new Set(), links:new Set(), collectedJobIds: new Set()};
         activeRun = run;
         reply({ok: true});
         collect(run).catch(error => console.warn('OfferPath Bid could not finish collection:', error.message));

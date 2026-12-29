@@ -15,13 +15,19 @@ const summary=node('summary');
 const status=node('p');
 status.setAttribute('role','status');
 const content=node('section');
-const stats=node('small');
+const progress=document.getElementById('distribution-progress');
+const local=document.getElementById('local-results');
+const backlog=document.getElementById('distribution-backlog');
 let current;
 function mount(applicant) {
   const session=current={applicant};
   root.hidden=!managedSheetApplicant(applicant);
   content.replaceChildren();
-  stats.textContent=status.textContent='';
+  status.textContent='';
+  if(progress) {
+    progress.hidden=true;
+    local.open=false;
+  }
   summary.textContent=scrape?'OfferPath sheets':'Import from OfferPath sheets';
   if(root.hidden) return;
   const alive=()=>current===session && selector.value===applicant;
@@ -60,6 +66,12 @@ function mount(applicant) {
     } catch(e) {
       if(alive()) {
         session.offline=silent;
+        if(progress && !progress.hidden) {
+          const indicator=document.getElementById('distribution-state');
+          indicator.textContent='Sync unavailable';
+          indicator.dataset.tone='warning';
+          backlog.textContent='Showing last known totals.';
+        }
         status.textContent=e.message+(scrape?' Saved links stay local until sync succeeds.':'');
         if(!content.childElementCount || ['reserve','retry'].includes(command)) {
           content.replaceChildren();
@@ -104,10 +116,26 @@ function mount(applicant) {
         }
       }
       const sum=sent=>data.stats.reduce((n,r)=>n+((r.status==='distributed')===sent?r.total:0),0);
-      const lines=[sum(true)+' sent',sum(false)+' filtered'];
-      if(data.counts.pending) lines.push(data.counts.pending+' pending');
-      if(data.counts.paused) lines.push(data.counts.paused+' paused');
-      stats.textContent=settings.enabled?'Today in Chicago  \u00b7  '+lines.join('  \u00b7  '):'';
+      if(progress) {
+        progress.hidden=!settings.enabled;
+        const lines=[sum(true)+' sent',sum(false)+' filtered'];
+        document.getElementById('distribution-today').textContent='Today in Chicago \u00b7 '+lines.join(' \u00b7 ');
+        const waiting=['pending','paused','review'].filter(k=>data.counts[k])
+          .map(k=>data.counts[k]+' '+(k==='review'?'need review':k));
+        const indicator=document.getElementById('distribution-state');
+        const blocked=data.counts.review || data.counts.paused || others.length!==also.length;
+        const pending=data.counts.pending;
+        const total=Object.values(data.counts).reduce((a,b)=>a+b,0);
+        const remaining=['pending','review','paused'].reduce((n,k)=>n+(data.counts[k]||0),0);
+        indicator.textContent=blocked?'Needs review':pending?
+          Math.floor(100*(total-remaining)/total)+'% processed':total?'Synced':'Ready';
+        indicator.title='Processing includes sent and filtered links for this applicant on this PC.';
+        indicator.dataset.tone=blocked?'warning':pending?'active':total?'done':'';
+        const localOnly=Object.keys(categories).filter(k=>!settings[k].length);
+        if(localOnly.length) waiting.push(categories[localOnly[0]]+' stays local');
+        const text=waiting.join(' \u00b7 ');
+        if(backlog.textContent!==text) backlog.textContent=text;
+      }
       if(session.totals) session.totals.forEach(({k,id,count})=>{
         count.textContent=data.stats.find(r=>r.tab===id&&r.category===k&&r.status==='distributed')?.total||0;
       });

@@ -6,9 +6,18 @@ main account. Chrome may ask for permission to access app.offerpath.bid.
 Use OfferPath 4.33.1 or newer for shared answers.
 
 For Apply, sign in as an admin at https://app.offerpath.bid/settings#pilot
-in the same Chrome profile. Keep this tab open. In Settings > Bid Pilot,
+in one Chrome profile. In Settings > Bid Pilot,
 confirm Global answers, select an enabled mailbox, add a profile and a
 PDF up to 2 MB. Save, open Pilot and expand OfferPath and choose Sync now.
+With OfferPath 5.4.0 or later, open Apply > OfferPath sync > Connect this PC.
+Check the admin and workspace and confirm. All browsers using this companion
+on this Windows account can sync for one year without the site open. Use a
+trusted Windows account. Signing out does not revoke paired access.
+To revoke, open Settings > Bid Pilot > Connected devices in OfferPath.
+To clear this Windows account's connection, choose Forget this PC. Keep a
+signed-in tab open for browser-only sync if you choose not to pair.
+Opening an email or editing profiles still requires a web sign-in.
+
 Start in Single mode. Verify the selected name, mailbox and answers.
 Review verification emails in the matching inbox and enter codes by hand.
 Only a confirmed employer receipt counts as a successful application.
@@ -16,7 +25,7 @@ Only a confirmed employer receipt counts as a successful application.
 Older local profiles and queues remain on disk and are separate from
 the new workspace profiles. They do not automatically appear in Apply.
 The backup and restore tools cover local profiles only. Queues stay local.
-With OfferPath 5.2.0 and Pilot 0.6.2, select a synced applicant in Scrape.
+With OfferPath 5.2.0 and Pilot 0.7.0, select a synced applicant in Scrape.
 Open OfferPath sheets, select bidder sheets separately for One-page and
 Other / Complex, enable distribution and save. Only new links are sent.
 You can also configure this in OfferPath Settings > Bid Pilot. Leave a
@@ -31,12 +40,12 @@ are filtered independently. Only the primary search needs to run.
 In Apply > Queue, open Import from OfferPath sheets. Select a Chicago
 work date, category and sheets. Preview and add the selected jobs.
 Only supported postings can enter the queue. Import does not submit
-applications or mark sheets complete. Keep the admin tab open.
+applications or mark sheets complete.
 
 Automatic update instructions below apply to
 compatible stable releases only.
 
-OfferPath Bid Pilot v0.6.2 | Windows setup and job collection
+OfferPath Bid Pilot v0.7.0 | Windows setup and job collection
 
 For a Windows 10 or 11 x64 account with Google Chrome. No applicant,
 resume, application answers, Python installation or API key required.
@@ -96,7 +105,7 @@ Type chrome://extensions into Chrome's address bar and press Enter.
 Enable Developer mode, choose Load unpacked, click the folder picker's
 address bar, paste the copied path and press Enter. Choose Select Folder.
 If needed, use Copy extension folder again in Setup.
-Verify OfferPath Bid Pilot shows version 0.6.2. Pin it from Chrome's
+Verify OfferPath Bid Pilot shows version 0.7.0. Pin it from Chrome's
 puzzle-piece menu. Close Setup and skip the applicant setup tab.
 If managed Chrome blocks developer extensions, contact your administrator.
 

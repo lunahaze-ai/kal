@@ -701,3 +701,13 @@ test('JobRight spaces lookups, rests after twenty and stops on rate limits witho
   assert.equal(sent.at(-1).completed, false);
   assert.ok(!sent.at(-1).retryable);
 });
+
+test('collection rate counts saved links and leaves empty scans blank', async()=>{
+  const {captureSummary}=await import('./extension/scrape-page.mjs');
+  assert.equal(captureSummary({added:0}),null);
+  assert.equal(captureSummary({added:0,unresolved:2}).rate,0);
+  const report=captureSummary({added:15,duplicates:2,filtered:1,unresolved:1,failed:1});
+  assert.equal(report.rate,0.75);
+  assert.match(report.details,/20 reviewed/);
+  assert.equal(captureSummary({added:1}).rate,1);
+});

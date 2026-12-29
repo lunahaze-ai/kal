@@ -28,10 +28,14 @@
         <button class="primary" id="collector" type="button" disabled>Start collecting</button>
       </div>
       <p class="collection-detail" id="collection-detail">Open a JobRight jobs page in this Chrome window to begin.</p>
+      <div class="capture-summary" id="capture-summary" hidden>
+        <div><strong id="capture-links"></strong><span id="capture-rate"></span></div>
+        <meter id="capture-meter" min="0" max="1" aria-label="Share of reviewed postings saved as new links"></meter>
+        <p id="capture-breakdown"></p>
+      </div>
       <button id="stop-cafe" type="button" hidden>Stop HiringCafe capture</button>
       <div id="cafe-feedback" hidden>
         <p class="collection-detail" id="cafe-progress"></p>
-        <p class="collection-detail" id="cafe-counts"></p>
         <button type="button" class="quiet" id="cafe-manual">Capture current posting</button>
       </div>
       <div class="applicant-field">
@@ -50,6 +54,11 @@
         <button type="button" id="cafe-previous">Previous</button>
         <button type="button" id="cafe-next">Next</button>
       </details>
+    <section id="distribution-progress" hidden aria-label="Sheet distribution">
+      <strong>Distribution</strong><span id="distribution-state"></span>
+      <p id="distribution-today"></p>
+      <p id="distribution-backlog" role="status"></p>
+    </section>
       <details class="sheet-panel" id="sheet-panel" hidden></details>
       <details class="settings-disclosure">
         <summary><span>Collection settings</span><span id="settings-summary"></span><span id="cafe-summary" hidden></span></summary>
@@ -131,11 +140,11 @@
       </details>
       <p class="feedback" id="collection-error" data-tone="error" role="status" hidden></p>
     </section>
-    <section class="scrape-results" aria-labelledby="results-title">
-      <div class="results-heading">
-        <h2 id="results-title">Collected jobs</h2>
-        <p class="collection-total" id="collection-total">0 jobs</p>
-      </div>
+    <details class="scrape-results" id="local-results">
+      <summary class="results-heading" id="toggle-collected">
+        <span id="results-title">Collected jobs</span>
+        <span class="collection-total" id="collection-total">0 jobs</span>
+      </summary>
       <div class="categories" role="group" aria-label="Job categories">
         <button type="button" data-category="one-page" aria-pressed="true" aria-controls="job-results">One-page <span id="one-page-count">0</span></button>
         <button type="button" data-category="complex" aria-pressed="false" aria-controls="job-results">Other / Complex <span id="complex-count">0</span></button>
@@ -182,7 +191,7 @@
       <ul class="job-list" id="job-results" aria-label="One-page jobs" tabindex="-1"></ul>
       <p class="job-empty" id="job-empty">Select an applicant to see collected jobs.</p>
       <button id="show-more-jobs" class="show-more" type="button" hidden>Show more jobs</button>
-    </section>
+    </details>
   </main>
   <dialog id="delete-score-dialog" aria-labelledby="delete-score-title">
     <form method="dialog">
