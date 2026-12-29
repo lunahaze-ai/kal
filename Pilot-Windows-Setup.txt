@@ -1,0 +1,106 @@
+OfferPath sync dashboard - manual update from 0.5.298 or earlier
+
+Use a test Windows account if possible. If upgrading, back up first and
+choose Update Pilot to keep local data. Avoid Fresh installation on your
+main account. Chrome may ask for permission to access app.offerpath.bid.
+Use OfferPath 4.33.1 or newer for shared answers.
+
+For Apply, sign in as an admin at https://app.offerpath.bid/settings#pilot
+in the same Chrome profile. Keep this tab open. In Settings > Bid Pilot,
+confirm Global answers, select an enabled mailbox, add a profile and a
+PDF up to 2 MB. Save, open Pilot and expand OfferPath and choose Sync now.
+Start in Single mode. Verify the selected name, mailbox and answers.
+Review verification emails in the matching inbox and enter codes by hand.
+Only a confirmed employer receipt counts as a successful application.
+
+Older local profiles and queues remain on disk and are separate from
+the new workspace profiles. They do not automatically appear in Apply.
+The backup and restore tools cover local profiles only. Scraping and
+job queues stay local. Automatic update instructions below apply to
+compatible stable releases only.
+
+OfferPath Bid Pilot v0.5.301 | Windows setup and job collection
+
+For a Windows 10 or 11 x64 account with Google Chrome. No applicant,
+resume, application answers, Python installation or API key required.
+This installer is unsigned. Follow your organization's security rules.
+Do not disable system protections.
+
+Fresh setup on another Windows account
+
+Sign in to the Windows account you want to use. Close Chrome and follow
+steps 1 and 2 below. If Fresh Pilot setup appears, check the account name
+and previous connection shown. Choose Yes only to start with empty data
+for this Windows account. Choose No to cancel. The previous files stay
+where they are. All Chrome profiles on this account use the new connection.
+The previous path is saved in %LOCALAPPDATA%\OfferPathPilot\previous-companion-path.txt.
+Disable any old development extension before loading the release folder.
+
+If you see Update Pilot and want an empty workspace, check the Windows
+account name and exit Chrome completely. Choose Fresh installation and
+confirm Yes only on the intended account. Update Pilot keeps existing data.
+Fresh installation moves the old folder to a dated OfferPathPilot-Backup
+folder under %LOCALAPPDATA%. Keep that folder private. It contains your
+previous data. It is not an encrypted .pilot backup.
+
+Reopen Chrome and reload Pilot at chrome://extensions. If the extension
+is missing, click Copy extension folder path in Setup and follow step 2.
+All Chrome profiles in this Windows account use the new workspace.
+Browser preferences may remain. Other Windows accounts are unaffected.
+
+Already installed Pilot from the Windows installer?
+
+Back up your applicants first. Close Chrome, run OfferPathPilotSetup.exe
+once and choose Update Pilot. Reopen Chrome and check the version at
+chrome://extensions. If necessary click Reload on the Pilot card.
+You can skip steps 1 and 2 if the extension is already loaded.
+
+Starting with v0.5.296, installed copies check the latest stable release
+on GitHub every six hours while Chrome is running and Pilot is idle.
+Close Pilot panels and applicant settings after use. Allow a few idle
+minutes for a downloaded update to take effect. Pilot verifies the
+installer checksum before updating application files. Profiles, queues,
+answers and PDFs stay on this laptop. Changes to runtime dependencies
+or Chrome permissions require separate installation instructions.
+Development checkouts are excluded from automatic downloads.
+
+To restore a personal backup on your own laptop, complete steps 1 and 2,
+then follow Pilot-Applicant-Backup-Restore.txt. Steps 3 and 4 are optional.
+
+1. Install Pilot
+
+Download OfferPathPilotSetup.exe from the Assets section of this release.
+Open it and choose Install Pilot. Keep the Connect Chrome window open.
+Setup copies the extension folder path to your clipboard.
+
+2. Connect Chrome once
+
+Type chrome://extensions into Chrome's address bar and press Enter.
+Enable Developer mode, choose Load unpacked, click the folder picker's
+address bar, paste the copied path and press Enter. Choose Select Folder.
+If needed, use Copy extension folder again in Setup.
+Verify OfferPath Bid Pilot shows version 0.5.301. Pin it from Chrome's
+puzzle-piece menu. Close Setup and skip the applicant setup tab.
+If managed Chrome blocks developer extensions, contact your administrator.
+
+3. Collect jobs
+
+Open JobRight in Chrome, sign in and set your job filters. Open the Pilot
+extension in that window and choose Scrape. If you see Apply, use Settings
+and choose Switch this window to Scrape.
+Under Save to, use Local inbox. Choose Start collecting. Pilot waits six
+seconds between new job lookups and one minute after each 20 lookups.
+Use Stop collecting to end the run and cancel scheduled refreshes.
+For HiringCafe, open a search, enable capture in Collection settings,
+review the filters and start capture. Only collect where permitted.
+If a site limits access, stop and follow its instructions.
+
+4. Move links to another laptop
+
+In Collected jobs, choose a category and filter the results. Click Copy links
+to copy all matching rows in that category. Paste into a private document
+and transfer it to the other laptop. Repeat for other categories as needed.
+Review the links before using them. In Pilot Apply, select the right applicant
+and paste supported job rows into Queue. Local inbox cannot send applications.
+There is no automatic cross-laptop sync. Chrome profiles on this Windows
+account share the inbox. Keep the local data folder private.
