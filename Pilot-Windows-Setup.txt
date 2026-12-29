@@ -15,11 +15,28 @@ Only a confirmed employer receipt counts as a successful application.
 
 Older local profiles and queues remain on disk and are separate from
 the new workspace profiles. They do not automatically appear in Apply.
-The backup and restore tools cover local profiles only. Scraping and
-job queues stay local. Automatic update instructions below apply to
+The backup and restore tools cover local profiles only. Queues stay local.
+With OfferPath 5.2.0 and Pilot 0.6.2, select a synced applicant in Scrape.
+Open OfferPath sheets, select bidder sheets separately for One-page and
+Other / Complex, enable distribution and save. Only new links are sent.
+You can also configure this in OfferPath Settings > Bid Pilot. Leave a
+category empty for local-only collection. Reconnect to retry pending
+links. If destinations changed, review them before sending paused links.
+
+With OfferPath 5.3.0, configure each applicant's sheets first. In Scrape,
+select the primary applicant and open OfferPath sheets. Under Also collect
+for, check additional applicants and save. New links for shared categories
+are filtered independently. Only the primary search needs to run.
+
+In Apply > Queue, open Import from OfferPath sheets. Select a Chicago
+work date, category and sheets. Preview and add the selected jobs.
+Only supported postings can enter the queue. Import does not submit
+applications or mark sheets complete. Keep the admin tab open.
+
+Automatic update instructions below apply to
 compatible stable releases only.
 
-OfferPath Bid Pilot v0.5.302 | Windows setup and job collection
+OfferPath Bid Pilot v0.6.2 | Windows setup and job collection
 
 For a Windows 10 or 11 x64 account with Google Chrome. No applicant,
 resume, application answers, Python installation or API key required.
@@ -79,7 +96,7 @@ Type chrome://extensions into Chrome's address bar and press Enter.
 Enable Developer mode, choose Load unpacked, click the folder picker's
 address bar, paste the copied path and press Enter. Choose Select Folder.
 If needed, use Copy extension folder again in Setup.
-Verify OfferPath Bid Pilot shows version 0.5.302. Pin it from Chrome's
+Verify OfferPath Bid Pilot shows version 0.6.2. Pin it from Chrome's
 puzzle-piece menu. Close Setup and skip the applicant setup tab.
 If managed Chrome blocks developer extensions, contact your administrator.
 

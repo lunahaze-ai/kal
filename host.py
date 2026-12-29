@@ -5230,6 +5230,11 @@ LOCAL_INBOX = "pilot:local-links"
 def scrape_request(message):
     operation = message["operation"]
     identity = {key: message[key] for key in ("applicant", "scope") if message.get(key) is not None}
+    if operation == "scrape-sheets":
+        import sheet_sync
+        if not applicant_sources.managed(WORKSPACE,message.get("applicant") or ""):
+            raise ValueError("Sync the OfferPath applicant first.")
+        return sheet_sync.handle(STORE,message)
     if operation == "scrape-cafe":
         from cafe_store import capture, discovery_links, retry_backlogs
         if isinstance(message.get("discovery"), dict) and message["discovery"].get("action") == "backlogs":

@@ -7,6 +7,7 @@ import {cafeHosts, isCafe, destination as cafeDestination} from './hiringcafe.mj
 import {importReporter} from './queue-import.mjs';
 import {applyWorkspaceUpdate, hostName, startDownload} from './update.mjs';
 import {loadClaudeUsage} from './drafting-usage.mjs';
+import {createSheetBridge} from './sheet-bridge.mjs';
 import * as pilot from './offerpath.mjs';
 import {applyPageAnswer, canReadJobForm, correctAnswer, fillJob, goToAnswer, hasOpenDashboard, history, inspectAnswer, nativeHealthKey, onNativeHealth,
   openDashboard, openJob, prepareJob, readPageEdits, releaseDashboardTab, send, showPageEditActions, submitJob, verifyJob,
@@ -68,6 +69,7 @@ function browserId() {
 }
 
 let clearRevision = 0;
+const sheetBridge = createSheetBridge(queueRequest, syncSharedQueue);
 const sharedSyncs = new Map();
 function syncSharedQueue(windowId, applicant) {
   const key = JSON.stringify([windowId, applicant]);
@@ -593,6 +595,7 @@ async function handleScrape(message) {
   if (message.action === 'browser-role') return panelRole(windowId);
   if (message.action === 'scrape-switch-role') return switchBrowserRole(windowId, message.role);
   if (await role(windowId) !== 'scrape' || roleChanges.has(windowId)) throw new Error('Switch this Chrome window to Scrape first.');
+  if (message.action === 'scrape-sheets') return sheetBridge.run(message.applicant,message.command,message.params);
   if (message.action === 'scrape-cafe') {
     const {command, applicant, id} = message;
     if (command === 'review') {
@@ -609,6 +612,7 @@ async function handleScrape(message) {
       if (applicant !== localInbox && !(await queueRequest('applicants')).applicants.some(p => p.name === applicant)
           && !(await pilot.directory()).some(p => p.alias === applicant))
         throw new Error('Select an existing applicant.');
+      await sheetBridge.run(applicant).catch(()=>{});
       await cafe.start(windowId, applicant);
     } else if (command === 'stop') await cafe.stop(windowId, id);
     else if (command === 'manual') await cafe.manual(windowId, id);
@@ -648,6 +652,7 @@ async function handleScrape(message) {
   if (message.action === 'scrape-start') {
     if (await cafe.running(windowId)) throw new Error('Stop HiringCafe capture first.');
     const limit = Number.isInteger(message.limit) && message.limit > 0 ? message.limit : 0;
+    await sheetBridge.run(message.applicant).catch(()=>{});
     return startCollector(windowId, limit, message.applicant);
   }
   if (message.action === 'scrape-stop') return stopCollector(windowId);
@@ -718,6 +723,7 @@ function wake() {
 }
 
 async function runWake() {
+  sheetBridge.retry().catch(()=>{});
   await reapInspectionTabs().catch(error => console.warn('OfferPath Bid could not clean up inspection tabs:', error.message));
   await recoverCollectors().catch(error => console.warn('OfferPath Bid could not recover JobRight collection:', error.message));
   const collectors = await allCollectors();
@@ -936,6 +942,7 @@ async function handle(message) {
   }
   await requireApply(message.windowId);
   if (message.action === 'ollama-test') return queueRequest('ollama-test', {server: message.server});
+  if (message.action === 'pilot-sheets') return sheetBridge.apply(message);
   if (message.action === 'pilot-verifications') return pilot.verificationStatuses(await queue.list(message.windowId));
   if (message.action === 'pilot-dashboard') return pilot.dashboard(queueRequest,message.refresh === true);
   if (message.action === 'applicants') {

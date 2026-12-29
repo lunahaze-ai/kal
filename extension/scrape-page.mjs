@@ -380,7 +380,7 @@ function connectScrapePage() {
     applicantsRequest ??= request('scrape-applicants')
       .then(people => {
         const options = people.map(person => [
-          person.readiness && person.readiness !== 'ready' ? `${person.name} (needs setup)` : person.name,
+          person.readiness && person.readiness !== 'ready' ? `${person.display || person.name} (needs setup)` : person.display || person.name,
           person.name,
         ]);
         options.push(['Local inbox · no applicant needed', localInbox]);

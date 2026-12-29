@@ -2,7 +2,7 @@ import {canonicalPostingUrl} from './form.mjs';
 const origin = 'https://app.offerpath.bid';
 const signIn = 'Open app.offerpath.bid in this profile and sign in as an admin.';
 
-async function request(path, body, expected) {
+export async function request(path, body, expected) {
   const tab = (await chrome.tabs.query({url: origin+'/*'})).find(t => !t.discarded);
   if (!tab) throw Object.assign(Error(signIn),{state:'closed'});
   const [frame] = await chrome.scripting.executeScript({
@@ -22,10 +22,11 @@ async function request(path, body, expected) {
       const headers = {'X-OfferPath-Workspace':workspace_id,'Content-Type':'application/json'};
       const response = await fetch('/api/pilot/'+path, {...options, headers,
         ...(body ? {method:'POST',body:JSON.stringify(body)} : {})});
-      if (!response.ok) return {state:response.status===401?'signed-out':response.status===403?'denied':'server'};
+      if (!response.ok) return {state:response.status===401?'signed-out':response.status===403?'denied':[409,422].includes(response.status)?'conflict':'server'};
       return {scope, workspace_id, data:await response.json()};
     },
   }).catch(() => []);
+  if (frame?.result?.state==='conflict') throw Object.assign(Error('Sheet or profile changed. Reload and try again.'),{state:'conflict'});
   if (!frame?.result || frame.result.state) throw Object.assign(Error(signIn),{state:frame?.result?.state || 'offline'});
   return frame.result;
 }

@@ -1,0 +1,27 @@
+#sheet-panel {border-block:1px solid var(--line);padding:10px 0;margin:10px 0;overflow-wrap:anywhere;font-size:13px;color:var(--text)}
+#view-queue #sheet-panel {margin:0 var(--inset);border-top:0}
+#sheet-panel summary {cursor:pointer;color:var(--white);font-weight:600;padding:4px 0}
+#sheet-panel summary::marker {color:var(--muted)}
+#sheet-panel section {display:block;padding:0;margin:8px 0 0}
+#sheet-panel small,#sheet-panel p {display:block;color:var(--muted);font-size:12px;line-height:1.5;margin:6px 0}
+#sheet-panel p:empty,#sheet-panel small:empty,#sheet-panel [hidden] {display:none}
+#sheet-panel fieldset {min-width:0;border:none;border-top:1px solid var(--line);padding:6px 0;max-height:260px;overflow:auto;margin:12px 0 0}
+#sheet-panel legend {font-weight:600;color:var(--white);padding:0 8px 0 0}
+#sheet-panel label {display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 0;font-size:13px;cursor:pointer;line-height:1.4}
+#sheet-panel label:hover {color:var(--white)}
+#sheet-panel label small,#sheet-panel span small {margin:0;font-weight:400}
+#sheet-panel input[type=checkbox] {flex:none;width:16px;height:16px;accent-color:var(--blue);margin:0;min-height:0}
+#sheet-panel select,#sheet-panel input[type=date] {width:auto;max-width:64%;min-width:0;margin-left:auto;padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--control);color:var(--white)}
+#sheet-panel button {margin:6px 5px 0 0;white-space:normal;height:auto;padding:7px 10px;color:var(--text);font-size:12px}
+#sheet-panel button.sheet-action {background:var(--blue);color:var(--on-blue);border-color:transparent;font-weight:600}
+#sheet-panel button.sheet-action:hover {background:var(--blue-hover)}
+#sheet-panel :focus-visible {outline:2px solid var(--blue);outline-offset:1px}
+#sheet-panel .sheet-grid {display:grid;grid-template-columns:minmax(0,1fr) 29% 27%;align-items:stretch;margin-block:6px;font-variant-numeric:tabular-nums}
+#sheet-panel .sheet-grid>* {padding:6px 2px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line)}
+#sheet-panel .sheet-grid>small {font-size:11px;background:var(--control);margin:0}
+#sheet-panel .sheet-grid>small:first-child {justify-content:flex-start;padding-left:5px}
+#sheet-panel .sheet-grid>span {display:block;align-content:center;font-weight:500}
+#sheet-panel .sheet-grid label:has(:checked) {background:color-mix(in srgb,var(--blue) 6%,transparent)}
+#sheet-panel .sheet-grid label:hover {background:var(--hover)}
+#sheet-panel .sheet-grid label small {font-variant-numeric:tabular-nums}
+.sheet-result {color:var(--blue)}

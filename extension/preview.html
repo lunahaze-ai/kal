@@ -6,6 +6,7 @@
   <title>OfferPath Bid</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/auto-bid-32.png">
   <link rel="stylesheet" href="offerpath.css">
+  <link rel="stylesheet" href="sheet-panel.css">
   <link rel="stylesheet" href="preview.css">
 </head>
 <body>
@@ -93,7 +94,8 @@
         </section>
       </section>
       <section id="view-queue" role="tabpanel" aria-labelledby="tab-queue" hidden>
-        <form class="composer" id="batch">
+        <details class="sheet-panel" id="sheet-panel" hidden></details>
+      <form class="composer" id="batch">
           <div class="queue-heading">
             <label for="links">Job links <span id="input-count"></span></label>
             <button type="button" id="clear-waiting" disabled>Clear queue</button>
@@ -239,5 +241,6 @@
     <p id="browser-role-error" role="alert"></p>
   </dialog>
   <script type="module" src="preview.mjs"></script>
+<script type="module" src="sheet-panel.mjs"></script>
 </body>
 </html>

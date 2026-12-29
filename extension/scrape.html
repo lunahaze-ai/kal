@@ -6,6 +6,7 @@
   <title>OfferPath Bid · Scrape</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/auto-bid-32.png">
   <link rel="stylesheet" href="offerpath.css">
+  <link rel="stylesheet" href="sheet-panel.css">
   <link rel="stylesheet" href="scrape.css">
 </head>
 <body>
@@ -49,6 +50,7 @@
         <button type="button" id="cafe-previous">Previous</button>
         <button type="button" id="cafe-next">Next</button>
       </details>
+      <details class="sheet-panel" id="sheet-panel" hidden></details>
       <details class="settings-disclosure">
         <summary><span>Collection settings</span><span id="settings-summary"></span><span id="cafe-summary" hidden></span></summary>
       <form class="collection-settings" id="collection-settings" aria-label="JobRight collection settings">
@@ -193,5 +195,6 @@
     </form>
   </dialog>
   <script type="module" src="scrape-page.mjs"></script>
+<script type="module" src="sheet-panel.mjs"></script>
 </body>
 </html>

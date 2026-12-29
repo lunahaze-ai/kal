@@ -19,9 +19,12 @@ function fixture(scenario) {
   const jobs = [{...base,id:'a',title:'Platform Engineer',matchScore:92}];
   if (discovery.onSource) jobs.push({...base,id:'b',title:'Senior AI Engineer',discoverySource:'hiringcafe',matchScore:null},
     {...base,id:'c',title:'Full Stack Engineer',discoverySource:'hiringcafe',category:'complex'});
-  const people = scenario==='jobright' ? [] : [{name:'Alex Morgan',readiness:'ready'}];
+  const alias=scenario==='sheets'?'Demo \u00b7 0123456789abcdef':'Alex Morgan';
+  const people = scenario==='jobright' ? [] : [{name:alias,readiness:'ready'}];
   const event = {addListener(){},removeListener(){}};
   window.chrome = {runtime:{getManifest:()=>({version:'0.5.287'}),sendMessage:async m=>{
+    if(m.action==='scrape-sheets') return {ok:true,result:{version:'one',today:'2026-01-01',stats:[],counts:{},recipients:[{key:'second',name:'Sam',email:'sam@example.org',categories:['one-page']}],
+      tabs:[{id:1,bidder:'Sam',title:'Demo'}],settings:m.params.settings||{enabled:false,'one-page':[],complex:[]}}};
     if(m.command==='review') return {ok:true,result:{links:[{link:'https://hiringcafe.com/job/example-engineer',reason:'restricted'}],total:1}};
     if(m.command==='start') discovery.run={id:'one',applicant:m.applicant,active:true,added:1,duplicates:1,filtered:0,failed:0,
       pending:0,message:'Already collected.'};
@@ -40,8 +43,28 @@ function fixture(scenario) {
         check(el('scrape-applicant').value==='pilot:local-links','local default');
         check(!el('collector').disabled && !el('copy-links').disabled,'collect and copy');
         check(el('send-selected').hidden,'queue hidden');
-      } else change('scrape-applicant','Alex Morgan');
+      } else change('scrape-applicant',alias);
       await delay();
+      if(scenario==='sheets'){
+        const panel=el('sheet-panel');
+        check(!panel.hidden,'managed destinations');
+        panel.open=true;
+        const inputs=panel.querySelectorAll('input');
+        check(inputs.length===4,'two categories and a second applicant');
+        inputs[0].click();
+        check(panel.querySelector('.sheet-action').disabled,'empty destination guard');
+        inputs[1].click();inputs[3].click();
+        check(panel.scrollWidth<=panel.clientWidth+1,'sheet width');
+        panel.querySelectorAll('button')[1].click();
+        await delay();
+        check(!panel.querySelector('input').checked,'discard settings');
+        const reset=panel.querySelectorAll('input');
+        reset[0].click();reset[1].click();reset[3].click();
+        panel.querySelector('button').click();
+        await delay();
+        check(panel.querySelector('summary').textContent.includes('Also for Sam'),'second applicant saved');
+        check(!panel.querySelectorAll('input')[2].checked,'independent complex settings');
+      }
       check(el('scrape-title').textContent.includes(discovery.onSource?'HiringCafe':'JobRight'),'heading');
       if (discovery.onSource) {
         check(document.querySelectorAll('.job-score').length===1,'nullable score');
@@ -262,7 +285,7 @@ const server=createServer((req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 try{
-  for(const [name,width] of [['jobright',340],['active',320],['settings',360],['stopped',400],['error',310],['limited',340],['background',320],['waiting',320],['rendered',340],['pages',340],['scroll',360]]){
+  for(const [name,width] of [['sheets',310],['sheets',480],['jobright',340],['active',320],['settings',360],['stopped',400],['error',310],['limited',340],['background',320],['waiting',320],['rendered',340],['pages',340],['scroll',360]]){
     if(process.env.SCROLL_ONLY && !['pages','scroll','rendered'].includes(name)) continue;
     const child=spawn(chromePath,['--headless','--disable-background-networking','--no-first-run','--user-data-dir='+join(dir,name),
       '--window-size='+width+',875','--virtual-time-budget='+(name==='pages'?50000:name==='scroll'?55000:name==='rendered'?7000:1300),'--dump-dom','--screenshot='+resolve(['scroll','pages','rendered'].includes(name)?dir:out,name+'.png'),

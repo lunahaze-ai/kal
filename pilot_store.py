@@ -353,6 +353,8 @@ class PilotStore:
                 PRIMARY KEY(applicant, posting_key))""")
             import platform_client
             platform_client.initialize(db)
+            import sheet_sync
+            sheet_sync.initialize(db)
             yield db
             db.commit()
         finally:
