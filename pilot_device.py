@@ -37,7 +37,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def fetch(device,path,body=None):
-    headers={"Authorization":"Bearer pilot_"+device["secret"],
+    headers={"User-Agent":"OfferPathBidCompanion/0.7.1 (+https://github.com/lunahaze-ai/kal)",
+             "Authorization":"Bearer pilot_"+device["secret"],
              "X-OfferPath-Workspace":device["workspace"],"Content-Type":"application/json",
              "Cache-Control":"no-store"}
     req=Request("https://app.offerpath.bid/api/pilot/"+path,
@@ -58,7 +59,11 @@ def handle(message,sync_profile):
         with closing(sqlite3.connect(folder/"connection.db",timeout=4)) as db:
             return dispatch(db,message,sync_profile)
     except HTTPError as exc:
-        return {"state":{401:"revoked",403:"denied",409:"conflict",422:"conflict"}.get(exc.code,"server")}
+        if exc.code==403:
+            with exc:
+                reason=exc.read(1024)
+            return {"state":"edge-blocked" if b"error code: 1010" in reason else "device-forbidden"}
+        return {"state":{401:"revoked",409:"conflict",422:"conflict"}.get(exc.code,"server")}
     except (OSError,sqlite3.Error,ValueError,KeyError,TypeError):
         return {"state":"offline"}
 

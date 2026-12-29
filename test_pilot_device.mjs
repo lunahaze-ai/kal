@@ -14,7 +14,7 @@ test('a second browser syncs and uses sheets without a site tab and fails closed
     if(url==='/api/auth/session')return Response.json({role:'admin',username:'admin',workspace_id:'one',user_id:1});
     if(url==='/api/pilot/directory')return Response.json({accounts:[account]});
     assert.equal(url,'/api/pilot/devices');
-    assert.deepEqual(JSON.parse(opts.body),{action:'pair',digest:'a'.repeat(64),name:'Demo'});
+    assert.deepEqual(JSON.parse(opts.body),{action:'pair',confirm:true,digest:'a'.repeat(64),name:'Demo'});
     return Response.json({workspace:'one',user:1,id:'123'});
   };
   const native=async(op,m)=>{
@@ -44,4 +44,21 @@ test('a second browser syncs and uses sheets without a site tab and fails closed
   }
   revoked=true;
   await assert.rejects(directory(),e=>e.state==='revoked');
+});
+
+test('Update now requests a verified download and shows staged status without reloading',async()=>{
+  const {createSyncView}=await import('./extension/sync-view.mjs');
+  const calls=[],nodes={};
+  const el=id=>nodes[id]??={dataset:{},addEventListener(k,f){this[k]=f}};
+  globalThis.chrome={runtime:{getManifest:()=>({version:'0.7.1'}),sendNativeMessage:async(_,m)=>{
+    calls.push(m);
+    return {ok:true,message_id:m.message_id,version:'0.7.1',update:calls.length===1?'current':'staged'};
+  }}};
+  createSyncView(el,()=>{});
+  await new Promise(resolve=>setImmediate(resolve));
+  await el('update-now').click();
+  assert.equal(calls[1].operation,'update-fetch');
+  assert.equal(calls[1].manual,true);
+  assert.equal(el('update-now').disabled,true);
+  assert.match(el('sync-update').textContent,/Downloaded/);
 });

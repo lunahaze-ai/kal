@@ -26,7 +26,8 @@
           <dt>Applicants</dt><dd id="sync-count">—</dd>
           <dt>Global answers</dt><dd id="sync-global">—</dd>
           <dt>Last full sync</dt><dd id="sync-time">—</dd>
-          <dt>Updates</dt><dd id="sync-update">Checking…</dd>
+          <dt>Updates</dt><dd><span id="sync-update" role="status">Checking...</span>
+            <button type="button" id="update-now" aria-describedby="sync-update">Update now</button></dd>
         </dl>
         <p id="sync-guide" hidden></p>
         <div class="sync-tools">

@@ -14,6 +14,8 @@ export function describeSync(report) {
   const {state,total,synced,globals,last} = report;
   const online = state==='connected';
   const messages = {
+    'edge-blocked':'Cloudflare blocked the companion (1010). Update Pilot and retry.',
+    'device-forbidden':'OfferPath refused the device request. Check the connection in Settings.',
     revoked:'Device access ended. Forget this PC and connect again.',
     conflict:'Refresh after reviewing the latest sheet or profile changes.',
     closed:'Sign in to OfferPath here, then choose Connect this PC to sync without a tab.',
@@ -45,20 +47,43 @@ export function createSyncView(element,request) {
   element('sync-version').textContent = 'v'+version;
   const button = element('refresh-profiles');
   let active;
-  async function updateStatus() {
+  const updateButton=element('update-now');
+  let updateSequence=0;
+  async function updateStatus(manual=false) {
+    if(updateButton.disabled && updateButton.dataset.busy) return;
+    const sequence=++updateSequence;
+    if(manual) {
+      updateButton.disabled=true;
+      updateButton.dataset.busy='true';
+      element('sync-update').textContent='Checking GitHub and downloading any update...';
+    }
     const id = crypto.randomUUID();
     try {
+      if(manual) {
+        const token=crypto.randomUUID();
+        const download=await chrome.runtime.sendNativeMessage(hostName,{operation:'update-fetch',manual:true,message_id:token});
+        if(!download?.ok || download.message_id!==token) throw Error();
+      }
       const reply = await chrome.runtime.sendNativeMessage(hostName,{operation:'extension-version',status:true,message_id:id});
+      if(sequence!==updateSequence) return;
       if (!reply?.ok || reply.message_id!==id) throw Error();
+      updateButton.disabled=['development','staged','checking'].includes(reply.update) ||
+        isNewerVersion(reply.version,version);
       element('sync-update').textContent = isNewerVersion(version,reply.version)
         ? 'Companion v'+reply.version+' · update required'
         : isNewerVersion(reply.version,version)
         ? 'v'+reply.version+' installed · close panels to reload'
         : updates[reply.update] || 'Update status unavailable';
     } catch {
-      element('sync-update').textContent = 'Companion unavailable';
+      if(sequence===updateSequence) {
+        updateButton.disabled=false;
+        element('sync-update').textContent = 'Companion unavailable. Try again.';
+      }
+    } finally {
+      if(manual) delete updateButton.dataset.busy;
     }
   }
+  updateButton.addEventListener('click',()=>updateStatus(true));
   function paint(report) {
     const info = describeSync(report);
     panel.dataset.state = info.healthy?'ok':'attention';

@@ -197,14 +197,19 @@ def status(app=APP):
         return "pending"
 
 
-def check_release(app=APP):
+def check_release(app=APP, *, manual=False):
     """Run in a dedicated native messaging process, independent of application work."""
     if not installed(app):
         return
     folder = app/"data/updates"
     try:
         with exclusive(folder):
-            if not (folder/"checking").exists() or (folder/"ready.json").exists():
+            if (folder/"ready.json").exists():
+                return
+            if manual:
+                # Explicit checks skip the schedule only. Installation still goes through idle().
+                (folder/"checking").touch()
+            elif not (folder/"checking").exists():
                 return
             try:
                 fetch(app,folder)

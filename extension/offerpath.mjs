@@ -7,6 +7,10 @@ export function useCompanion(native) { companion=native; }
 
 function failure(state) {
   const messages={
+    'edge-blocked':'Cloudflare blocked the companion (1010). Update Pilot and retry.',
+    'device-forbidden':'The server refused device access. Check Connected devices in OfferPath.',
+    'pair-origin':'Open https://app.offerpath.bid directly and retry pairing.',
+    'pair-denied':'OfferPath refused the pairing request. Refresh the admin tab and retry.',
     revoked:'Device access expired or was revoked. Forget this PC and reconnect in OfferPath sync.',
     denied:'An OfferPath admin account is required.',
     changed:'Workspace changed. Review the connected account.',
@@ -27,7 +31,7 @@ export async function device(command,expected) {
   if (command!=='connect' || !expected) throw failure('changed');
   const pending=await companion('pilot-device',{command:'start'});
   if(pending.state!=='pending') throw failure(pending.state==='paired'?'changed':pending.state);
-  const {data}=await browserRequest('devices',{action:'pair',digest:pending.digest,name:pending.name},expected);
+  const {data}=await browserRequest('devices',{action:'pair',confirm:true,digest:pending.digest,name:pending.name},expected);
   if(JSON.stringify([data.workspace,data.user])!==expected) throw failure('changed');
   const result=await companion('pilot-device',{command:'finish',digest:pending.digest,
     workspace:data.workspace,user:data.user,id:data.id});
@@ -64,6 +68,11 @@ async function browserRequest(path, body, expected) {
       const headers = {'X-OfferPath-Workspace':workspace_id,'Content-Type':'application/json'};
       const response = await fetch('/api/pilot/'+path, {...options, headers,
         ...(body ? {method:'POST',body:JSON.stringify(body)} : {})});
+      if (response.status===403 && path==='devices') {
+        const text=await response.text();
+        return {state:text.includes('error code: 1010')?'edge-blocked':
+          /origin/i.test(text)?'pair-origin':'pair-denied'};
+      }
       if (!response.ok) return {state:response.status===401?'signed-out':response.status===403?'denied':[409,422].includes(response.status)?'conflict':'server'};
       return {scope, workspace_id, account:[username,workspace_name||workspace_id].join(' / '),data:await response.json()};
     },

@@ -100,3 +100,20 @@ class Updates(unittest.TestCase):
         self.files[u.MANIFEST]=json.dumps(manifest).encode()
         with self.assertRaisesRegex(ValueError,"Permission"):
             u.apply(self.app,self.files,"0.5.297",manual=True)
+
+    def test_update_now_checks_immediately_but_never_installs_while_busy(self):
+        (self.folder/"checked").touch()
+        self.assertFalse(u.idle(self.app))
+        with patch.object(u,"download",side_effect=[json.dumps(self.release),b"data"]) as fetch:
+            u.check_release(self.app,manual=True)
+            self.assertEqual(u.status(self.app),"staged")
+            u.check_release(self.app,manual=True)
+            self.assertEqual(fetch.call_count,2)
+        self.assertFalse(u.idle(self.app,busy=True))
+        self.assertEqual(json.loads((self.app/u.MANIFEST).read_bytes()),self.old)
+
+    def test_manual_rejects_checksum_failure(self):
+        with patch.object(u,"download",side_effect=[json.dumps(self.release),b"fake"]):
+            u.check_release(self.app,manual=True)
+        self.assertEqual(u.status(self.app),"retry")
+        self.assertFalse((self.folder/"ready.json").exists())

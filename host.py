@@ -5536,7 +5536,7 @@ def serve(stdin, stdout, activity=None):
                 result["version"] = manifest["version"]
             elif operation == "update-fetch":
                 import pilot_update
-                pilot_update.check_release()
+                pilot_update.check_release(manual=message.get("manual") is True)
                 result = {"update": pilot_update.status()}
             elif operation == "drafting-usage":
                 result = codex_usage()

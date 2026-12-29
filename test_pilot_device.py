@@ -39,3 +39,16 @@ class Pairing(unittest.TestCase):
             self.assertEqual(call("fetch",path="directory")["state"],"revoked")
             call("forget")
             self.assertEqual(call("status")["state"],"unpaired")
+
+    def test_companion_identity_and_edge_error(self):
+        import io
+        with patch.object(device,"build_opener") as opener:
+            open_request=opener.return_value.open
+            open_request.return_value.__enter__.return_value.read.return_value=b'{}'
+            device.fetch(dict(workspace="w",secret="example"),"directory")
+            self.assertTrue(open_request.call_args.args[0].get_header("User-agent").startswith("OfferPathBidCompanion/"))
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,LOCALAPPDATA=folder):
+            for body,state in [(b"error code: 1010","edge-blocked"),(b"Forbidden","device-forbidden")]:
+                err=device.HTTPError("https://app.offerpath.bid",403,"Denied",{},io.BytesIO(body))
+                with patch.object(device,"dispatch",side_effect=err):
+                    self.assertEqual(device.handle({"command":"start"},None)["state"],state)

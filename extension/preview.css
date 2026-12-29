@@ -547,3 +547,5 @@ dialog label > :is(select, textarea) { display: block; max-width: 100%; }
 
 .verification-mail { display:grid; gap:6px; margin-block:10px; padding:12px; border:1px solid var(--blue); border-radius:10px; overflow-wrap:anywhere; }
 .verification-mail a { color:var(--blue); font-weight:600; padding-block:4px; }
+#sync-update {display:block}
+#update-now {margin-top:5px;padding:4px 10px;font-size:12px;min-height:30px}
