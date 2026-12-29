@@ -1,0 +1,24 @@
+name: Publish Pilot 0.7.1
+on:
+  push:
+    branches: [publish-pilot-071]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sha256sum -c SHA256SUMS.txt
+      - name: Publish Windows installer and instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.7.1 --verify-tag --draft --title "OfferPath Bid Pilot v0.7.1 for Windows" --notes-file notes.md OfferPathPilotSetup.exe Pilot-Windows-Setup.txt Pilot-Applicant-Backup-Restore.txt Pilot-One-Time-Upgrade.txt SHA256SUMS.txt
+          gh api repos/lunahaze-ai/kal/releases --jq '.[] | select(.tag_name=="v0.7.1") | .assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' > uploaded.txt
+          test "$(wc -l < uploaded.txt)" -eq 5
+          sha256sum -c uploaded.txt
+          gh release edit v0.7.1 --draft=false --latest
