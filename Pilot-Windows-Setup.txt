@@ -30,7 +30,7 @@ Only a confirmed employer receipt counts as a successful application.
 Older local profiles and queues remain on disk and are separate from
 the new workspace profiles. They do not automatically appear in Apply.
 The backup and restore tools cover local profiles only. Queues stay local.
-With OfferPath 5.2.0 and Pilot 0.7.3, select a synced applicant in Scrape.
+With OfferPath 5.2.0 and Pilot 0.7.4, select a synced applicant in Scrape.
 Open OfferPath sheets, select bidder sheets separately for One-page and
 Other / Complex, enable distribution and save. Only new links are sent.
 You can also configure this in OfferPath Settings > Bid Pilot. Leave a
