@@ -4,7 +4,8 @@ body{margin:0;color:#182841;background:#f4f7fb;font:15px/1.5 Geist,"Segoe UI",sa
 header{background:#132139;color:white}
 header div, main{max-width:1060px;margin:auto;padding:20px 32px}
 header div{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:650}
-header span{color:#aec9ff;font-size:15px}
+header span{color:#aec9ff;font-size:14px;white-space:nowrap}
+@media(max-width:520px){header div{flex-wrap:wrap;gap:6px;padding:14px 16px}header small{font-size:12px}}
 small{margin-left:auto;color:#a4ebcd;font-size:13px}
 main{display:grid;grid-template-columns:225px minmax(0,1fr);gap:36px;margin-top:32px}
 article{background:white;border:1px solid #dce4ef;border-radius:18px;padding:36px;box-shadow:0 8px 30px #0a234008}

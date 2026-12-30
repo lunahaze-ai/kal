@@ -490,7 +490,7 @@ dialog label > :is(select, textarea) { display: block; max-width: 100%; }
 /* Keep selection and mode visible while the application scrolls. */
 .pilot-top,.settings-top{display:flex;align-items:center;gap:9px}
 .pilot-top{padding:10px var(--inset) 0;color:var(--white)}
-.pilot-top strong{font-size:16px;letter-spacing:-.035em}
+.pilot-top strong{font-size:13px;white-space:nowrap;color:var(--blue);letter-spacing:-.02em}
 .pilot-top #sync-version{margin:0;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .pilot-top #settings{margin-left:auto;width:32px;height:32px}
 #pilot-sync{margin-top:8px;background:var(--control)}

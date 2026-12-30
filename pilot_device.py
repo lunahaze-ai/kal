@@ -37,7 +37,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def fetch(device,path,body=None):
-    headers={"User-Agent":"OfferPathBidCompanion/0.7.2 (+https://github.com/lunahaze-ai/kal)",
+    headers={"User-Agent":"OfferPathBidCompanion/0.7.3 (+https://github.com/lunahaze-ai/kal)",
              "Authorization":"Bearer pilot_"+device["secret"],
              "X-OfferPath-Workspace":device["workspace"],"Content-Type":"application/json",
              "Cache-Control":"no-store"}
